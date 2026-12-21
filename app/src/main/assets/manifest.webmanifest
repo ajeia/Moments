@@ -1,0 +1,20 @@
+{
+  "id": "/",
+  "name": "Moments",
+  "short_name": "Moments",
+  "description": "Личный дневник памятных моментов с фото, датой и временем, а также копилка рекомендаций и скриншотов из чатов.",
+  "theme_color": "#FEFDF9",
+  "background_color": "#FEFDF9",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "start_url": "/",
+  "scope": "/",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

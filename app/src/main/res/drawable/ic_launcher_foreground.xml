@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Minimalist photo frame centered inside Android 66dp safe zone -->
+    <path
+        android:fillColor="#FEFDF9"
+        android:pathData="M34,30 L74,30 C77.3,30 80,32.7 80,36 L80,72 C80,75.3 77.3,78 74,78 L34,78 C30.7,78 28,75.3 28,72 L28,36 C28,32.7 30.7,30 34,30 Z" />
+    <!-- Photo canvas -->
+    <path
+        android:fillColor="#E9E7F7"
+        android:pathData="M36,37 L72,37 C73.1,37 74,37.9 74,39 L74,61 C74,62.1 73.1,63 72,63 L36,63 C34.9,63 34,62.1 34,61 L34,39 C34,37.9 34.9,37 36,37 Z" />
+    <!-- Sun dot -->
+    <path
+        android:fillColor="#838BCC"
+        android:pathData="M45,45.5 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <!-- Horizon mountain line -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M35.5,61 L48,49 L57,57 L64,51 L72.5,61"
+        android:strokeWidth="2.8"
+        android:strokeColor="#232642"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <!-- Caption line -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:pathData="M38,70.5 L70,70.5"
+        android:strokeWidth="3"
+        android:strokeColor="#B8AEE3"
+        android:strokeLineCap="round" />
+</vector>

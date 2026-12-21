@@ -1,0 +1,6 @@
+{
+  "name": "Moments",
+  "description": "Личный дневник памятных моментов с фото, датой и временем, а также копилка рекомендаций и скриншотов из чатов.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
