@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "Moments",
-  "short_name": "Moments",
-  "description": "Личный дневник памятных моментов с фото, датой и временем, а также копилка рекомендаций и скриншотов из чатов.",
+  "name": "Мой архив",
+  "short_name": "Мой архив",
+  "description": "Личный архив моментов с фото, датой и временем, а также раздел закладок.",
   "theme_color": "#FEFDF9",
   "background_color": "#FEFDF9",
   "display": "standalone",

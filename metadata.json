@@ -1,6 +1,6 @@
 {
-  "name": "Moments",
-  "description": "Личный дневник памятных моментов с фото, датой и временем, а также копилка рекомендаций и скриншотов из чатов.",
+  "name": "Мой архив",
+  "description": "Личный архив моментов с фото, датой и временем, а также раздел закладок.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

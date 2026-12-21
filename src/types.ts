@@ -1,4 +1,15 @@
-export type MainTab = 'moments' | 'recommendations';
+export type OtherToolId =
+  | 'moments'
+  | 'recommendations'
+  | 'wishes'
+  | 'trash'
+  | 'categories'
+  | 'backup'
+  | 'releases';
+
+export type NavSectionId = OtherToolId | 'other';
+
+export type MainTab = NavSectionId;
 
 export type MomentsViewMode = 'feed' | 'grid';
 
@@ -9,6 +20,14 @@ export interface RecommendationCategory {
   name: string;
   emoji: string;
   order: number;
+}
+
+export interface WishItem {
+  id: string;
+  text: string;
+  done?: boolean;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export interface MomentItem {
@@ -30,6 +49,7 @@ export interface RecommendationItem {
   title?: string;
   comment: string;
   categoryId: string;
+  tags?: string[];
   source?: string; // e.g., "Маша из чата", "Подруга", "Канал про кино"
   link?: string;
   photos: string[]; // Screenshots from chats, posters, photos
@@ -56,11 +76,22 @@ export type TrashEntry =
       deletedAt: number;
       item: RecommendationItem;
       categoryName?: string;
+    }
+  | {
+      id: string;
+      kind: 'wish';
+      deletedAt: number;
+      item: WishItem;
     };
 
 export interface AppSettings {
   categories: RecommendationCategory[];
-  startTab: MainTab;
+  bookmarkTags: string[];
+  visibleTagsCount: number;
+  startTab: NavSectionId;
+  mainNavTabs: NavSectionId[];
+  otherToolsOrder: OtherToolId[];
+  hiddenOtherTools: OtherToolId[];
   momentsViewMode: MomentsViewMode;
   showArchivedMoments: boolean;
   showArchivedRecommendations: boolean;
@@ -71,6 +102,7 @@ export interface BackupPayload {
   exportedAt: number;
   moments?: MomentItem[];
   recommendations?: RecommendationItem[];
+  wishes?: WishItem[];
   trash?: TrashEntry[];
   settings?: Partial<AppSettings>;
 }

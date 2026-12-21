@@ -92,8 +92,8 @@ export function readFileAsDataUrl(file: File): Promise<string> {
 export function cropAndCompressImage(
   dataUrl: string,
   crop: NormalizedCrop | null,
-  maxDimension = 1440,
-  quality = 0.84,
+  maxDimension = 1280,
+  quality = 0.82,
   transform: PhotoTransform = DEFAULT_PHOTO_TRANSFORM
 ): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -122,8 +122,6 @@ export function cropAndCompressImage(
         resolve(dataUrl);
         return;
       }
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillRect(0, 0, targetW, targetH);
       ctx.save();
       ctx.translate(-sx * scale, -sy * scale);
       drawTransformedPhoto(ctx, img, baseW, baseH, scale, transform);
@@ -136,8 +134,8 @@ export function cropAndCompressImage(
 
 export async function compressImageFile(
   file: File,
-  maxDimension = 1440,
-  quality = 0.84
+  maxDimension = 1280,
+  quality = 0.82
 ): Promise<string> {
   const dataUrl = await readFileAsDataUrl(file);
   return cropAndCompressImage(dataUrl, null, maxDimension, quality);

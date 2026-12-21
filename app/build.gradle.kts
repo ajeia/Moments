@@ -6,7 +6,7 @@ plugins {
 }
 
 base {
-    archivesName.set("moments")
+    archivesName.set("MyArchive")
 }
 
 android {
@@ -17,8 +17,8 @@ android {
         applicationId = "com.moments.journal"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.3"
     }
 
     buildTypes {
@@ -46,7 +46,7 @@ androidComponents {
                 val apkDir = apkDirProvider.get().asFile
                 if (!apkDir.exists()) return@doLast
                 val targetName =
-                    if (variant.name == "debug") "moments.apk" else "moments-${variant.name}.apk"
+                    if (variant.name == "debug") "MyArchive.apk" else "MyArchive-${variant.name}.apk"
                 val targetFile = File(apkDir, targetName)
                 val sourceApk = apkDir
                     .listFiles { f -> f.isFile && f.extension == "apk" && f.name != targetName }
@@ -64,7 +64,7 @@ androidComponents {
                     }
                 }
                 if (targetFile.exists()) {
-                    println("Moments APK ready: ${targetFile.absolutePath}")
+                    println("MyArchive APK ready: ${targetFile.absolutePath}")
                 }
             }
         }

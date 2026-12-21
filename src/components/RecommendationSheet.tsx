@@ -3,13 +3,11 @@ import {
   Archive,
   ArchiveRestore,
   BookmarkPlus,
-  CheckCircle2,
-  Circle,
   Clock,
   Crop,
   ImagePlus,
   Link2,
-  Star,
+  Plus,
   Trash2,
   X,
 } from 'lucide-react';
@@ -27,6 +25,7 @@ interface RecommendationSheetProps {
   isOpen: boolean;
   editingItem: RecommendationItem | null;
   categories: RecommendationCategory[];
+  availableTags: string[];
   initialCategoryId?: string;
   initialPhotos?: string[];
   onSave: (data: {
@@ -34,6 +33,7 @@ interface RecommendationSheetProps {
     title?: string;
     comment: string;
     categoryId: string;
+    tags?: string[];
     source?: string;
     link?: string;
     photos: string[];
@@ -53,6 +53,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
   isOpen,
   editingItem,
   categories,
+  availableTags,
   initialCategoryId,
   initialPhotos,
   onSave,
@@ -63,46 +64,46 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
   const [title, setTitle] = useState('');
   const [comment, setComment] = useState('');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat_movies');
+  const [tags, setTags] = useState<string[]>([]);
+  const [newTagText, setNewTagText] = useState('');
   const [source, setSource] = useState('');
   const [link, setLink] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
-  const [status, setStatus] = useState<RecommendationStatus>('planned');
-  const [rating, setRating] = useState<number>(0);
   const [dateTimeValue, setDateTimeValue] = useState('');
   const [archived, setArchived] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [useCropper, setUseCropper] = useState(false);
+  const [useCropper, setUseCropper] = useState(true);
   const [cropFiles, setCropFiles] = useState<File[] | null>(null);
+  const [editingPhotoIdx, setEditingPhotoIdx] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useBackLayer(isOpen && !cropFiles, onClose);
+  useBackLayer(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
     setErrorMsg(null);
     setIsDragging(false);
+    setNewTagText('');
     if (editingItem) {
       setTitle(editingItem.title || '');
       setComment(editingItem.comment || '');
       setCategoryId(editingItem.categoryId || categories[0]?.id || 'cat_movies');
+      setTags(Array.isArray(editingItem.tags) ? [...editingItem.tags] : []);
       setSource(editingItem.source || '');
       setLink(editingItem.link || '');
       setPhotos([...editingItem.photos]);
-      setStatus(editingItem.status);
-      setRating(editingItem.rating || 0);
       setDateTimeValue(toDateTimeLocalValue(editingItem.savedAt));
       setArchived(Boolean(editingItem.archived));
     } else {
       setTitle('');
       setComment('');
-      setCategoryId(initialCategoryId || categories[0]?.id || 'cat_movies');
+      setCategoryId(initialCategoryId || '');
+      setTags([]);
       setSource('');
       setLink('');
       setPhotos(initialPhotos ? [...initialPhotos] : []);
-      setStatus('planned');
-      setRating(0);
       setDateTimeValue(toDateTimeLocalValue(Date.now()));
       setArchived(false);
     }
@@ -121,7 +122,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
     setIsProcessing(true);
     try {
       const compressed = await Promise.all(
-        images.map((file) => compressImageFile(file, 1440, 0.85))
+        images.map((file) => compressImageFile(file, 1280, 0.82))
       );
       setPhotos((prev) => [...prev, ...compressed]);
     } catch {
@@ -134,7 +135,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handlePaste = (e: ClipboardEvent) => {
-      if (cropFiles) return;
+      if (cropFiles || editingPhotoIdx !== null) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       const imageFiles: File[] = [];
@@ -184,23 +185,20 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
 
     setIsProcessing(true);
     try {
-      const doneAt =
-        status === 'done'
-          ? editingItem?.doneAt || Date.now()
-          : undefined;
       await onSave({
         id: editingItem?.id,
         createdAt: editingItem?.createdAt,
         title: trimmedTitle || undefined,
         comment: trimmedComment,
         categoryId,
+        tags: tags.length > 0 ? tags : undefined,
         source: source.trim() || undefined,
         link: trimmedLink || undefined,
         photos,
-        status,
-        rating: status === 'done' && rating > 0 ? rating : undefined,
+        status: editingItem?.status || 'planned',
+        rating: editingItem?.rating,
         savedAt: fromDateTimeLocalValue(dateTimeValue),
-        doneAt,
+        doneAt: editingItem?.doneAt,
         archived: archived || undefined,
       });
       onClose();
@@ -215,7 +213,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label={editingItem ? 'Редактировать рекомендацию' : 'Новая рекомендация'}
+      aria-label={editingItem ? 'Редактировать закладку' : 'Новая закладка'}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -235,7 +233,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
 
         <div className="flex items-center justify-between gap-2 px-5 py-3 border-b border-[#B8AEE3]/30">
           <h2 className="font-display text-lg font-semibold text-[#232642]">
-            {editingItem ? 'Редактировать запись' : 'Новая рекомендация'}
+            {editingItem ? 'Редактировать закладку' : 'Новая закладка'}
           </h2>
           <button
             type="button"
@@ -252,30 +250,8 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
           onSubmit={handleSubmit}
           className="flex-1 overflow-y-auto px-5 py-4 space-y-4"
         >
-          {/* Category selector */}
+          {/* Compact Screenshots / photos at the top */}
           <div className="space-y-1.5">
-            <span className="text-xs font-medium text-[#5D6182]">Категория</span>
-            <div className="flex flex-wrap gap-1.5">
-              {categories.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => setCategoryId(cat.id)}
-                  className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                    categoryId === cat.id
-                      ? 'bg-[#838BCC] text-white'
-                      : 'bg-white border border-[#B8AEE3]/50 text-[#232642] hover:bg-[#B8AEE3]/15'
-                  }`}
-                >
-                  <span>{cat.emoji}</span>
-                  <span>{cat.name}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Screenshots / photos */}
-          <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-[#5D6182]">
                 Скриншоты и фото {photos.length > 0 ? `(${photos.length})` : ''}
@@ -283,13 +259,13 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
               <button
                 type="button"
                 onClick={() => setUseCropper((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors ${
                   useCropper
                     ? 'bg-[#838BCC]/15 text-[#232642]'
                     : 'text-[#5D6182] hover:bg-[#B8AEE3]/15'
                 }`}
               >
-                <Crop className="w-3.5 h-3.5 text-[#838BCC]" />
+                <Crop className="w-3 h-3 text-[#838BCC]" />
                 <span>{useCropper ? 'С обрезкой' : 'Без обрезки'}</span>
               </button>
             </div>
@@ -304,36 +280,48 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
             />
 
             {photos.length > 0 ? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 {photos.map((src, idx) => (
                   <div
                     key={idx}
-                    className="relative aspect-[4/3] rounded-xl overflow-hidden border border-[#B8AEE3]/45 bg-[#F4F3FA]"
+                    className="relative w-18 h-18 shrink-0 rounded-xl overflow-hidden border border-[#B8AEE3]/45 bg-[#F4F3FA]"
                   >
                     <img
                       src={src}
                       alt={`Скриншот ${idx + 1}`}
                       referrerPolicy="no-referrer"
-                      className="w-full h-full object-contain"
+                      className="w-full h-full object-cover"
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePhoto(idx)}
-                      className="absolute top-1 right-1 w-6 h-6 flex items-center justify-center rounded-md bg-black/55 hover:bg-red-600 text-white transition-colors"
-                      aria-label="Удалить скриншот"
-                    >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
+                    <div className="absolute inset-x-0 top-0 flex items-center justify-end gap-0.5 p-0.5 bg-gradient-to-b from-black/45 to-transparent">
+                      <button
+                        type="button"
+                        onClick={() => setEditingPhotoIdx(idx)}
+                        className="w-5 h-5 flex items-center justify-center rounded bg-black/50 hover:bg-[#838BCC] text-white transition-colors"
+                        aria-label="Редактировать фото"
+                        title="Обрезать / повернуть"
+                      >
+                        <Crop className="w-2.5 h-2.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePhoto(idx)}
+                        className="w-5 h-5 flex items-center justify-center rounded bg-black/50 hover:bg-red-600 text-white transition-colors"
+                        aria-label="Удалить скриншот"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
                   </div>
                 ))}
                 <button
                   type="button"
                   disabled={isProcessing}
                   onClick={() => fileInputRef.current?.click()}
-                  className="aspect-[4/3] rounded-xl border border-dashed border-[#B8AEE3] bg-white hover:bg-[#B8AEE3]/10 flex flex-col items-center justify-center gap-1 text-[#5D6182] transition-colors"
+                  className="w-18 h-18 shrink-0 rounded-xl border border-dashed border-[#B8AEE3] bg-white hover:bg-[#B8AEE3]/10 flex flex-col items-center justify-center gap-0.5 text-[#5D6182] transition-colors"
+                  aria-label="Добавить ещё фото"
                 >
-                  <ImagePlus className="w-5 h-5 text-[#838BCC]" />
-                  <span className="text-[11px] font-medium">Ещё скрин</span>
+                  <ImagePlus className="w-4 h-4 text-[#838BCC]" />
+                  <span className="text-[10px] font-medium">Ещё</span>
                 </button>
               </div>
             ) : (
@@ -341,15 +329,12 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 type="button"
                 disabled={isProcessing}
                 onClick={() => fileInputRef.current?.click()}
-                className="w-full min-h-[108px] rounded-2xl border border-dashed border-[#B8AEE3] bg-white hover:bg-[#B8AEE3]/10 flex flex-col items-center justify-center gap-1.5 p-4 text-center transition-colors"
+                className="w-full min-h-[54px] rounded-xl border border-dashed border-[#B8AEE3] bg-white hover:bg-[#B8AEE3]/10 flex items-center justify-center gap-2 px-3 py-2 text-center transition-colors"
               >
-                <ImagePlus className="w-6 h-6 text-[#838BCC]" />
-                <p className="text-sm font-semibold text-[#232642]">
-                  {isProcessing ? 'Обрабатываем…' : 'Закинуть скриншот из чата'}
-                </p>
-                <p className="text-xs text-[#5D6182]">
-                  Можно вставить через Ctrl+V, перетащить или выбрать файл
-                </p>
+                <ImagePlus className="w-4 h-4 text-[#838BCC] shrink-0" />
+                <span className="text-xs font-semibold text-[#232642]">
+                  {isProcessing ? 'Обрабатываем…' : 'Добавить фото или скриншот'}
+                </span>
               </button>
             )}
           </div>
@@ -357,7 +342,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
           {/* Title */}
           <div className="space-y-1.5">
             <label htmlFor="rec-title" className="text-xs font-medium text-[#5D6182]">
-              Название (необязательно, если всё на скрине)
+              Название
             </label>
             <input
               id="rec-title"
@@ -367,8 +352,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 setTitle(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="Фильм, книга, место или идея"
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC]"
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
             />
           </div>
 
@@ -385,8 +369,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 setComment(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="Почему посоветовали, под какое настроение посмотреть..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC] resize-none leading-relaxed"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC] resize-none leading-relaxed"
             />
           </div>
 
@@ -401,8 +384,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 type="text"
                 value={source}
                 onChange={(e) => setSource(e.target.value)}
-                placeholder="Чат с друзьями, канал…"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
               />
             </div>
 
@@ -419,62 +401,96 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 type="text"
                 value={link}
                 onChange={(e) => setLink(e.target.value)}
-                placeholder="https://..."
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC]"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
               />
             </div>
           </div>
 
-          {/* Status & Rating */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-            <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F2F1F8]">
-              <button
-                type="button"
-                onClick={() => setStatus('planned')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  status === 'planned'
-                    ? 'bg-white text-[#232642] shadow-xs'
-                    : 'text-[#5D6182] hover:text-[#232642]'
-                }`}
-              >
-                <Circle className="w-3.5 h-3.5" />
-                <span>В планах</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setStatus('done')}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  status === 'done'
-                    ? 'bg-white text-[#232642] shadow-xs'
-                    : 'text-[#5D6182] hover:text-[#232642]'
-                }`}
-              >
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#838BCC]" />
-                <span>Готово</span>
-              </button>
-            </div>
-
-            {status === 'done' && (
-              <div className="flex items-center gap-1">
-                {[1, 2, 3, 4, 5].map((star) => (
+          {/* Tags selector */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-[#5D6182]">Теги</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {Array.from(new Set([...availableTags, ...tags])).map((tag) => {
+                const selected = tags.includes(tag);
+                return (
                   <button
-                    key={star}
+                    key={tag}
                     type="button"
-                    onClick={() => setRating((curr) => (curr === star ? 0 : star))}
-                    className="min-h-[36px] min-w-[32px] flex items-center justify-center rounded-lg hover:bg-[#B8AEE3]/15 transition-colors"
-                    aria-label={`Оценка ${star}`}
+                    onClick={() =>
+                      setTags((prev) =>
+                        prev.includes(tag)
+                          ? prev.filter((t) => t !== tag)
+                          : [...prev, tag]
+                      )
+                    }
+                    className={`min-h-[32px] px-2.5 py-1 rounded-xl text-xs font-medium transition-colors ${
+                      selected
+                        ? 'bg-[#838BCC] text-[#FEFDF9]'
+                        : 'bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#232642] hover:bg-[#FADCFE]/60'
+                    }`}
                   >
-                    <Star
-                      className={`w-4.5 h-4.5 ${
-                        star <= rating
-                          ? 'text-amber-400 fill-amber-400'
-                          : 'text-[#B8AEE3]'
-                      }`}
-                    />
+                    #{tag}
                   </button>
-                ))}
+                );
+              })}
+              <div className="inline-flex items-center gap-1">
+                <input
+                  type="text"
+                  value={newTagText}
+                  onChange={(e) => setNewTagText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      const val = newTagText.trim();
+                      if (val && !tags.includes(val)) {
+                        setTags((prev) => [...prev, val]);
+                      }
+                      setNewTagText('');
+                    }
+                  }}
+                  aria-label="Добавить тег"
+                  className="w-24 min-h-[32px] px-2.5 py-1 rounded-xl bg-white border border-[#B8AEE3]/50 text-xs text-[#232642] focus:outline-none focus:border-[#838BCC]"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    const val = newTagText.trim();
+                    if (val && !tags.includes(val)) {
+                      setTags((prev) => [...prev, val]);
+                    }
+                    setNewTagText('');
+                  }}
+                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-xl bg-[#838BCC]/15 hover:bg-[#838BCC]/25 text-[#232642]"
+                  aria-label="Добавить тег"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                </button>
               </div>
-            )}
+            </div>
+          </div>
+
+          {/* Category selector right above Date & Time */}
+          <div className="space-y-1.5">
+            <span className="text-xs font-medium text-[#5D6182]">Категория</span>
+            <div className="flex flex-wrap gap-1.5">
+              {categories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() =>
+                    setCategoryId((prev) => (prev === cat.id ? '' : cat.id))
+                  }
+                  className={`min-h-[34px] px-2.5 py-1 rounded-xl text-xs font-medium inline-flex items-center gap-1.5 transition-colors whitespace-nowrap ${
+                    categoryId === cat.id
+                      ? 'bg-[#838BCC] text-[#FEFDF9]'
+                      : 'bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#232642] hover:bg-[#FADCFE]/60'
+                  }`}
+                >
+                  <span>{cat.emoji}</span>
+                  <span>{cat.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Date & Time saved */}
@@ -578,6 +594,23 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
           setPhotos((prev) => [...prev, ...urls]);
         }}
         onCancel={() => setCropFiles(null)}
+      />
+
+      <ImageCropModal
+        dataUrls={
+          editingPhotoIdx !== null && photos[editingPhotoIdx]
+            ? [photos[editingPhotoIdx]]
+            : null
+        }
+        onComplete={(urls) => {
+          const edited = urls[0];
+          const targetIdx = editingPhotoIdx;
+          setEditingPhotoIdx(null);
+          if (edited !== undefined && targetIdx !== null) {
+            setPhotos((prev) => prev.map((p, i) => (i === targetIdx ? edited : p)));
+          }
+        }}
+        onCancel={() => setEditingPhotoIdx(null)}
       />
     </div>
   );

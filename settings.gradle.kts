@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Moments"
+rootProject.name = "MyArchive"
 include(":app")

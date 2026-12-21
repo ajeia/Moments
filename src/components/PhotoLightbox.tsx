@@ -3,6 +3,7 @@ import {
   Camera,
   ChevronLeft,
   ChevronRight,
+  Crop,
   Plus,
   Star,
   Trash2,
@@ -30,6 +31,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
 }) => {
   const [index, setIndex] = useState(initialIndex);
   const [cropFiles, setCropFiles] = useState<File[] | null>(null);
+  const [editingPhotoUrl, setEditingPhotoUrl] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -47,7 +49,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
 
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
-      if (confirmDelete || cropFiles) return;
+      if (confirmDelete || cropFiles || editingPhotoUrl) return;
       if (e.key === 'Escape') {
         onClose();
       } else if (e.key === 'ArrowLeft' && photos.length > 1) {
@@ -58,7 +60,7 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, photos.length, confirmDelete, cropFiles]);
+  }, [onClose, photos.length, confirmDelete, cropFiles, editingPhotoUrl]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files || []).filter((f) =>
@@ -78,6 +80,19 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
       const next = [...photos, ...urls];
       await onUpdatePhotos(next);
       setIndex(next.length - 1);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleEditCurrentComplete = async (urls: string[]) => {
+    const edited = urls[0];
+    setEditingPhotoUrl(null);
+    if (!onUpdatePhotos || !edited) return;
+    setIsProcessing(true);
+    try {
+      const next = photos.map((p, i) => (i === safeIndex ? edited : p));
+      await onUpdatePhotos(next);
     } finally {
       setIsProcessing(false);
     }
@@ -278,6 +293,19 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
             </span>
           </button>
 
+          {currentPhoto && (
+            <button
+              type="button"
+              disabled={isProcessing}
+              onClick={() => setEditingPhotoUrl(currentPhoto)}
+              className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition-colors"
+              aria-label="Редактировать фото"
+            >
+              <Crop className="w-3.5 h-3.5" />
+              <span>Изменить</span>
+            </button>
+          )}
+
           {photos.length > 1 && safeIndex > 0 && (
             <button
               type="button"
@@ -349,6 +377,12 @@ export const PhotoLightbox: React.FC<PhotoLightboxProps> = ({
         files={cropFiles}
         onComplete={handleCropComplete}
         onCancel={() => setCropFiles(null)}
+      />
+
+      <ImageCropModal
+        dataUrls={editingPhotoUrl ? [editingPhotoUrl] : null}
+        onComplete={handleEditCurrentComplete}
+        onCancel={() => setEditingPhotoUrl(null)}
       />
     </div>
   );

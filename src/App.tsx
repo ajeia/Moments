@@ -1,15 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Bookmark,
   Camera,
-  Plus,
+  DatabaseBackup,
+  History,
+  LayoutGrid,
+  Lightbulb,
   RotateCcw,
   Settings,
+  Tags,
+  Trash2,
   X,
 } from 'lucide-react';
+import { AppWishesView } from './components/AppWishesView';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { MomentSheet } from './components/MomentSheet';
 import { MomentsView } from './components/MomentsView';
+import { OtherTabView } from './components/OtherTabView';
 import { PhotoLightbox } from './components/PhotoLightbox';
 import { RecommendationSheet } from './components/RecommendationSheet';
 import { RecommendationsView } from './components/RecommendationsView';
@@ -17,27 +25,33 @@ import { SettingsSection, SettingsView } from './components/SettingsView';
 import {
   clearTrashStore,
   createId,
+  DEFAULT_MAIN_NAV_TABS,
   DEFAULT_SETTINGS,
   deleteMomentItem,
   deleteRecommendationItem,
   deleteTrashEntry,
+  deleteWishItem,
   loadAllData,
   replaceAllData,
   saveMomentItem,
   saveRecommendationItem,
   saveSettings,
   saveTrashEntry,
+  saveWishItem,
 } from './db/storage';
 import {
   AppSettings,
   BackupPayload,
-  MainTab,
   MomentItem,
   MomentsViewMode,
+  NavSectionId,
+  OtherToolId,
   RecommendationItem,
   RecommendationStatus,
   TrashEntry,
+  WishItem,
 } from './types';
+import { useBackLayer } from './utils/backNavigation';
 import { formatDateTimeRu } from './utils/date';
 
 type UndoToastState = {
@@ -52,13 +66,45 @@ type LightboxState = {
   index: number;
 };
 
+const NAV_TAB_META: Record<
+  NavSectionId,
+  { label: string; icon: React.ComponentType<{ className?: string }> }
+> = {
+  moments: { label: 'Моменты', icon: Camera },
+  recommendations: { label: 'Закладки', icon: Bookmark },
+  wishes: { label: 'Пожелания', icon: Lightbulb },
+  trash: { label: 'Корзина', icon: Trash2 },
+  categories: { label: 'Категории', icon: Tags },
+  backup: { label: 'Бэкап', icon: DatabaseBackup },
+  releases: { label: 'Релизы', icon: History },
+  other: { label: 'Другое', icon: LayoutGrid },
+};
+
+function toolToSettingsSection(tool: OtherToolId): SettingsSection | null {
+  if (tool === 'trash') return 'trash';
+  if (tool === 'categories') return 'categories';
+  if (tool === 'backup') return 'data';
+  if (tool === 'releases') return 'releases';
+  return null;
+}
+
+function readHashTab(validTabs: NavSectionId[]): NavSectionId | null {
+  if (typeof window === 'undefined') return null;
+  const raw = window.location.hash.replace(/^#/, '').trim() as NavSectionId;
+  return validTabs.includes(raw) ? raw : null;
+}
+
 export default function App() {
   const [isLoaded, setIsLoaded] = useState(false);
   const [moments, setMoments] = useState<MomentItem[]>([]);
   const [recommendations, setRecommendations] = useState<RecommendationItem[]>([]);
+  const [wishes, setWishes] = useState<WishItem[]>([]);
   const [trash, setTrash] = useState<TrashEntry[]>([]);
   const [settings, setSettings] = useState<AppSettings>(DEFAULT_SETTINGS);
-  const [activeTab, setActiveTab] = useState<MainTab>('moments');
+  const [activeTab, setActiveTab] = useState<NavSectionId>('moments');
+  const [openedFromOther, setOpenedFromOther] = useState<
+    'moments' | 'recommendations' | 'wishes' | null
+  >(null);
 
   // Sheets & modals
   const [isMomentSheetOpen, setIsMomentSheetOpen] = useState(false);
@@ -68,6 +114,9 @@ export default function App() {
     comment: string;
     photos: string[];
   } | null>(null);
+  const [momentInitialPhotos, setMomentInitialPhotos] = useState<string[] | undefined>(
+    undefined
+  );
 
   const [isRecSheetOpen, setIsRecSheetOpen] = useState(false);
   const [editingRec, setEditingRec] = useState<RecommendationItem | null>(null);
@@ -77,7 +126,7 @@ export default function App() {
   const [recInitialPhotos, setRecInitialPhotos] = useState<string[] | undefined>(undefined);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [settingsSection, setSettingsSection] = useState<SettingsSection>('categories');
+  const [settingsSection, setSettingsSection] = useState<SettingsSection>('sections');
 
   const [pendingDeleteMoment, setPendingDeleteMoment] = useState<MomentItem | null>(null);
   const [pendingDeleteRec, setPendingDeleteRec] = useState<RecommendationItem | null>(null);
@@ -86,16 +135,41 @@ export default function App() {
   const [toast, setToast] = useState<UndoToastState | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  useBackLayer(
+    activeTab === 'other' && Boolean(openedFromOther),
+    () => setOpenedFromOther(null)
+  );
+
   useEffect(() => {
     loadAllData().then((data) => {
       setMoments(data.moments);
       setRecommendations(data.recommendations);
+      setWishes(data.wishes);
       setTrash(data.trash);
       setSettings(data.settings);
-      setActiveTab(data.settings.startTab);
+      const fromHash = readHashTab(data.settings.mainNavTabs);
+      setActiveTab(fromHash || data.settings.startTab);
       setIsLoaded(true);
     });
   }, []);
+
+  useEffect(() => {
+    if (!isLoaded || typeof window === 'undefined') return;
+    const nextHash = `#${activeTab}`;
+    if (window.location.hash !== nextHash) {
+      try {
+        window.history.replaceState(null, '', nextHash);
+      } catch {
+        // ignore history error in restricted frames
+      }
+    }
+  }, [activeTab, isLoaded]);
+
+  const mainNavTabs = useMemo(
+    () =>
+      settings.mainNavTabs?.length ? settings.mainNavTabs : DEFAULT_MAIN_NAV_TABS,
+    [settings.mainNavTabs]
+  );
 
   const showToast = (message: string, onUndo?: () => Promise<void> | void) => {
     if (toastTimerRef.current) {
@@ -111,11 +185,45 @@ export default function App() {
   const handleSaveSettings = async (next: AppSettings) => {
     setSettings(next);
     await saveSettings(next);
+    if (!next.mainNavTabs.includes(activeTab)) {
+      setActiveTab('other');
+      setOpenedFromOther(null);
+    }
   };
 
   const handleChangeMomentsViewMode = async (mode: MomentsViewMode) => {
     const next: AppSettings = { ...settings, momentsViewMode: mode };
     await handleSaveSettings(next);
+  };
+
+  const handleSelectNavTab = (tabId: NavSectionId) => {
+    setOpenedFromOther(null);
+    if (
+      tabId === 'trash' ||
+      tabId === 'categories' ||
+      tabId === 'backup' ||
+      tabId === 'releases'
+    ) {
+      const targetSection = toolToSettingsSection(tabId);
+      if (targetSection) {
+        setSettingsSection(targetSection);
+        setIsSettingsOpen(true);
+      }
+      return;
+    }
+    setActiveTab(tabId);
+  };
+
+  const handleOpenOtherTool = (tool: OtherToolId) => {
+    const targetSection = toolToSettingsSection(tool);
+    if (targetSection) {
+      setSettingsSection(targetSection);
+      setIsSettingsOpen(true);
+      return;
+    }
+    if (tool === 'moments' || tool === 'recommendations' || tool === 'wishes') {
+      setOpenedFromOther(tool);
+    }
   };
 
   // --- Moments CRUD ---
@@ -202,6 +310,7 @@ export default function App() {
     title?: string;
     comment: string;
     categoryId: string;
+    tags?: string[];
     source?: string;
     link?: string;
     photos: string[];
@@ -218,6 +327,7 @@ export default function App() {
       title: data.title,
       comment: data.comment,
       categoryId: data.categoryId,
+      tags: data.tags?.length ? data.tags : undefined,
       source: data.source,
       link: data.link,
       photos: data.photos,
@@ -235,26 +345,82 @@ export default function App() {
       const rest = prev.filter((r) => r.id !== record.id);
       return [record, ...rest].sort((a, b) => b.savedAt - a.savedAt);
     });
-    showToast(data.id ? 'Рекомендация обновлена' : 'Сохранено в рекомендации');
+
+    // Also register any newly typed tags into master settings list
+    if (record.tags && record.tags.length > 0) {
+      const existingLower = new Set(settings.bookmarkTags.map((t) => t.toLowerCase()));
+      const additions = record.tags.filter((t) => !existingLower.has(t.toLowerCase()));
+      if (additions.length > 0) {
+        const nextSettings: AppSettings = {
+          ...settings,
+          bookmarkTags: [...settings.bookmarkTags, ...additions],
+        };
+        setSettings(nextSettings);
+        await saveSettings(nextSettings);
+      }
+    }
+
+    showToast(data.id ? 'Закладка обновлена' : 'Сохранено в закладки');
   };
 
-  const handleToggleRecStatus = async (item: RecommendationItem) => {
-    const nextStatus: RecommendationStatus = item.status === 'done' ? 'planned' : 'done';
+  const handleChangeRecCategory = async (
+    item: RecommendationItem,
+    nextCategoryId: string
+  ) => {
+    if (item.categoryId === nextCategoryId) return;
     const updated: RecommendationItem = {
       ...item,
-      status: nextStatus,
-      doneAt: nextStatus === 'done' ? Date.now() : undefined,
+      categoryId: nextCategoryId,
       updatedAt: Date.now(),
     };
     await saveRecommendationItem(updated);
     setRecommendations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
-    showToast(
-      nextStatus === 'done' ? 'Отмечено как готовое' : 'Возвращено в планы',
-      async () => {
-        await saveRecommendationItem(item);
-        setRecommendations((prev) => prev.map((r) => (r.id === item.id ? item : r)));
+  };
+
+  const handleUpdateRecTags = async (
+    item: RecommendationItem,
+    nextTags: string[],
+    newGlobalTag?: string
+  ) => {
+    const cleaned = nextTags.map((t) => t.trim()).filter(Boolean);
+    const updated: RecommendationItem = {
+      ...item,
+      tags: cleaned.length > 0 ? cleaned : undefined,
+      updatedAt: Date.now(),
+    };
+    await saveRecommendationItem(updated);
+    setRecommendations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+
+    if (newGlobalTag) {
+      const trimmed = newGlobalTag.trim();
+      const exists = settings.bookmarkTags.some(
+        (t) => t.toLowerCase() === trimmed.toLowerCase()
+      );
+      if (trimmed && !exists) {
+        const nextSettings: AppSettings = {
+          ...settings,
+          bookmarkTags: [...settings.bookmarkTags, trimmed],
+        };
+        setSettings(nextSettings);
+        await saveSettings(nextSettings);
       }
-    );
+    }
+  };
+
+  const handleToggleRecArchive = async (item: RecommendationItem) => {
+    const nextArchived = !item.archived;
+    const updated: RecommendationItem = {
+      ...item,
+      archived: nextArchived || undefined,
+      archivedAt: nextArchived ? Date.now() : undefined,
+      updatedAt: Date.now(),
+    };
+    await saveRecommendationItem(updated);
+    setRecommendations((prev) => prev.map((r) => (r.id === updated.id ? updated : r)));
+    showToast(nextArchived ? 'Перенесено в архив' : 'Возвращено из архива', async () => {
+      await saveRecommendationItem(item);
+      setRecommendations((prev) => prev.map((r) => (r.id === item.id ? item : r)));
+    });
   };
 
   const handleDeleteRec = async (item: RecommendationItem) => {
@@ -271,7 +437,7 @@ export default function App() {
     await saveTrashEntry(trashEntry);
     setRecommendations((prev) => prev.filter((r) => r.id !== item.id));
     setTrash((prev) => [trashEntry, ...prev]);
-    showToast('Рекомендация в корзине', async () => {
+    showToast('Закладка в корзине', async () => {
       await handleRestoreTrash(trashEntry.id, trashEntry);
     });
   };
@@ -286,8 +452,54 @@ export default function App() {
       comment: parts.join('\n\n'),
       photos: item.photos,
     });
-    setActiveTab('moments');
+    if (mainNavTabs.includes('moments')) {
+      setActiveTab('moments');
+      setOpenedFromOther(null);
+    } else {
+      setActiveTab('other');
+      setOpenedFromOther('moments');
+    }
     setIsMomentSheetOpen(true);
+  };
+
+  // --- Wishes CRUD ---
+  const handleSaveWish = async (
+    wish: Omit<WishItem, 'id' | 'createdAt' | 'updatedAt'> & {
+      id?: string;
+      createdAt?: number;
+    }
+  ) => {
+    const now = Date.now();
+    const record: WishItem = {
+      id: wish.id || createId('wish'),
+      text: wish.text,
+      done: wish.done,
+      createdAt: wish.createdAt || now,
+      updatedAt: now,
+    };
+    await saveWishItem(record);
+    setWishes((prev) => {
+      const rest = prev.filter((w) => w.id !== record.id);
+      return [record, ...rest].sort((a, b) => b.createdAt - a.createdAt);
+    });
+  };
+
+  const handleDeleteWish = async (id: string) => {
+    const target = wishes.find((w) => w.id === id);
+    if (!target) return;
+    const trashEntry: TrashEntry = {
+      id: createId('tr'),
+      kind: 'wish',
+      deletedAt: Date.now(),
+      item: target,
+    };
+    await deleteWishItem(id);
+    await saveTrashEntry(trashEntry);
+    setWishes((prev) => prev.filter((w) => w.id !== id));
+    setTrash((prev) => [trashEntry, ...prev]);
+    showToast('Пожелание в корзине', async () => {
+      await handleRestoreTrash(trashEntry.id, trashEntry);
+    });
   };
 
   // --- Trash & Backup ---
@@ -302,6 +514,13 @@ export default function App() {
       setMoments((prev) =>
         [entry.item, ...prev.filter((m) => m.id !== entry.item.id)].sort(
           (a, b) => b.happenedAt - a.happenedAt
+        )
+      );
+    } else if (entry.kind === 'wish') {
+      await saveWishItem(entry.item);
+      setWishes((prev) =>
+        [entry.item, ...prev.filter((w) => w.id !== entry.item.id)].sort(
+          (a, b) => b.createdAt - a.createdAt
         )
       );
     } else {
@@ -334,12 +553,12 @@ export default function App() {
       const next = await replaceAllData(payload);
       setMoments(next.moments);
       setRecommendations(next.recommendations);
+      setWishes(next.wishes);
       setTrash(next.trash);
       setSettings(next.settings);
       return;
     }
 
-    // Merge mode: combine by ID (incoming wins on duplicate id)
     const mMap = new Map(moments.map((m) => [m.id, m]));
     for (const m of payload.moments || []) mMap.set(m.id, m);
     const mergedMoments = Array.from(mMap.values()).sort(
@@ -350,29 +569,45 @@ export default function App() {
     for (const r of payload.recommendations || []) rMap.set(r.id, r);
     const mergedRecs = Array.from(rMap.values()).sort((a, b) => b.savedAt - a.savedAt);
 
+    const wMap = new Map(wishes.map((w) => [w.id, w]));
+    for (const w of payload.wishes || []) wMap.set(w.id, w);
+    const mergedWishes = Array.from(wMap.values()).sort(
+      (a, b) => b.createdAt - a.createdAt
+    );
+
     const tMap = new Map(trash.map((t) => [t.id, t]));
     for (const t of payload.trash || []) tMap.set(t.id, t);
-    const mergedTrash = Array.from(tMap.values()).sort((a, b) => b.deletedAt - a.deletedAt);
+    const mergedTrash = Array.from(tMap.values()).sort(
+      (a, b) => b.deletedAt - a.deletedAt
+    );
 
     const cMap = new Map(settings.categories.map((c) => [c.id, c]));
     for (const c of payload.settings?.categories || []) cMap.set(c.id, c);
+
+    const mergedTags = Array.from(
+      new Set([...settings.bookmarkTags, ...(payload.settings?.bookmarkTags || [])])
+    );
+
     const mergedSettings: AppSettings = {
       ...settings,
       categories: Array.from(cMap.values())
         .sort((a, b) => a.order - b.order)
         .map((c, idx) => ({ ...c, order: idx })),
+      bookmarkTags: mergedTags,
     };
 
     const next = await replaceAllData({
-      version: 1,
+      version: 2,
       exportedAt: Date.now(),
       moments: mergedMoments,
       recommendations: mergedRecs,
+      wishes: mergedWishes,
       trash: mergedTrash,
       settings: mergedSettings,
     });
     setMoments(next.moments);
     setRecommendations(next.recommendations);
+    setWishes(next.wishes);
     setTrash(next.trash);
     setSettings(next.settings);
   };
@@ -385,7 +620,7 @@ export default function App() {
       if (!m || m.photos.length === 0) return null;
       return {
         photos: m.photos,
-        title: m.title || 'Памятный момент',
+        title: m.title || 'Момент',
         subtitle: formatDateTimeRu(m.happenedAt),
         onUpdatePhotos: async (nextPhotos: string[]) => {
           const updated: MomentItem = {
@@ -402,8 +637,10 @@ export default function App() {
     if (!r || r.photos.length === 0) return null;
     return {
       photos: r.photos,
-      title: r.title || 'Скриншот рекомендации',
-      subtitle: r.source ? `${r.source} · ${formatDateTimeRu(r.savedAt)}` : formatDateTimeRu(r.savedAt),
+      title: r.title || 'Изображение закладки',
+      subtitle: r.source
+        ? `${r.source} · ${formatDateTimeRu(r.savedAt)}`
+        : formatDateTimeRu(r.savedAt),
       onUpdatePhotos: async (nextPhotos: string[]) => {
         const updated: RecommendationItem = {
           ...r,
@@ -416,96 +653,84 @@ export default function App() {
     };
   }, [lightbox, moments, recommendations]);
 
-  const openPrimaryCreate = () => {
-    if (activeTab === 'moments') {
-      setEditingMoment(null);
-      setMomentDraftFromRec(null);
-      setIsMomentSheetOpen(true);
-    } else {
-      setEditingRec(null);
-      setRecInitialCategoryId(undefined);
-      setRecInitialPhotos(undefined);
-      setIsRecSheetOpen(true);
-    }
-  };
-
   if (!isLoaded) {
     return (
       <div className="min-h-screen bg-[#FEFDF9] flex items-center justify-center text-sm text-[#5D6182]">
-        Загрузка дневника…
+        Загрузка…
       </div>
     );
   }
 
+  const effectiveView: 'moments' | 'recommendations' | 'wishes' | 'other' =
+    activeTab === 'other' && openedFromOther
+      ? openedFromOther
+      : activeTab === 'moments' ||
+          activeTab === 'recommendations' ||
+          activeTab === 'wishes'
+        ? activeTab
+        : 'other';
+
+  const mobileGridCols =
+    mainNavTabs.length <= 2
+      ? 'grid-cols-2'
+      : mainNavTabs.length === 3
+        ? 'grid-cols-3'
+        : mainNavTabs.length === 4
+          ? 'grid-cols-4'
+          : 'grid-cols-5';
+
   return (
     <div className="min-h-screen bg-[#FEFDF9] text-[#232642] flex flex-col">
-      {/* Top Bar — 3-Zone Contract on Desktop, Compact on Mobile */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-[#FEFDF9]/92 backdrop-blur-md border-b border-[#B8AEE3]/30 pt-safe">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-8">
-          {/* Zone 1: Single wordmark */}
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-6">
           <button
             type="button"
-            onClick={() => setActiveTab('moments')}
-            className="font-display text-lg sm:text-xl font-bold tracking-tight text-[#232642] whitespace-nowrap shrink-0 cursor-pointer"
+            onClick={() => {
+              setOpenedFromOther(null);
+              setActiveTab(settings.startTab || mainNavTabs[0] || 'other');
+            }}
+            className="inline-flex items-center gap-2.5 font-display text-lg sm:text-xl font-bold tracking-tight text-[#232642] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            Moments
+            <img
+              src="/icon.svg"
+              alt=""
+              className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg shrink-0"
+            />
+            <span>Мой архив</span>
           </button>
 
-          {/* Zone 2: Clean single-line text nav links (Desktop) */}
-          <nav className="hidden sm:flex items-center gap-7 text-sm font-medium">
-            <button
-              type="button"
-              onClick={() => setActiveTab('moments')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                activeTab === 'moments'
-                  ? 'text-[#232642] border-[#838BCC]'
-                  : 'text-[#5D6182] border-transparent hover:text-[#232642]'
-              }`}
-            >
-              Моменты
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('recommendations')}
-              className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
-                activeTab === 'recommendations'
-                  ? 'text-[#232642] border-[#838BCC]'
-                  : 'text-[#5D6182] border-transparent hover:text-[#232642]'
-              }`}
-            >
-              Рекомендации
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setSettingsSection('categories');
-                setIsSettingsOpen(true);
-              }}
-              className="py-1 whitespace-nowrap shrink-0 text-[#5D6182] hover:text-[#232642] border-b-2 border-transparent transition-colors"
-            >
-              Настройки
-            </button>
+          <nav className="hidden sm:flex items-center gap-6 text-sm font-medium overflow-x-auto no-scrollbar">
+            {mainNavTabs.map((tabId) => {
+              const meta = NAV_TAB_META[tabId];
+              const isActive = activeTab === tabId;
+              return (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => handleSelectNavTab(tabId)}
+                  className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                    isActive
+                      ? 'text-[#232642] border-[#838BCC]'
+                      : 'text-[#5D6182] border-transparent hover:text-[#232642]'
+                  }`}
+                >
+                  {meta.label}
+                </button>
+              );
+            })}
           </nav>
 
-          {/* Zone 3: 1 primary action */}
           <div className="flex items-center shrink-0">
             <button
               type="button"
-              onClick={openPrimaryCreate}
-              className="hidden sm:inline-flex min-h-[40px] items-center gap-1.5 px-4 py-2 rounded-xl bg-[#838BCC] hover:bg-[#6E76BF] text-[#FEFDF9] text-sm font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Добавить</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => {
-                setSettingsSection('categories');
+                setSettingsSection('sections');
                 setIsSettingsOpen(true);
               }}
-              className="sm:hidden min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-xl text-[#232642] hover:bg-[#B8AEE3]/15"
+              className="min-h-[42px] min-w-[42px] -mr-2 flex items-center justify-center rounded-xl text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/15 transition-colors"
               aria-label="Настройки"
+              title="Настройки"
             >
               <Settings className="w-5 h-5" />
             </button>
@@ -514,21 +739,36 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-6 pb-24 sm:py-8">
-        {activeTab === 'moments' ? (
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-4 pb-24 sm:py-6">
+        {activeTab === 'other' && openedFromOther && (
+          <div className="mb-3">
+            <button
+              type="button"
+              onClick={() => setOpenedFromOther(null)}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-[#5D6182] hover:text-[#232642] py-1"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>Другое</span>
+            </button>
+          </div>
+        )}
+
+        {effectiveView === 'moments' ? (
           <MomentsView
             moments={moments}
             viewMode={settings.momentsViewMode}
             showArchived={settings.showArchivedMoments}
             onChangeViewMode={handleChangeMomentsViewMode}
-            onAddNew={() => {
+            onAddWithPhotos={(photos) => {
               setEditingMoment(null);
               setMomentDraftFromRec(null);
+              setMomentInitialPhotos(photos);
               setIsMomentSheetOpen(true);
             }}
             onEdit={(m) => {
               setEditingMoment(m);
               setMomentDraftFromRec(null);
+              setMomentInitialPhotos(undefined);
               setIsMomentSheetOpen(true);
             }}
             onToggleFavorite={handleToggleMomentFavorite}
@@ -538,10 +778,12 @@ export default function App() {
               setLightbox({ kind: 'moment', id: m.id, index })
             }
           />
-        ) : (
+        ) : effectiveView === 'recommendations' ? (
           <RecommendationsView
             items={recommendations}
             categories={settings.categories}
+            bookmarkTags={settings.bookmarkTags}
+            visibleTagsCount={settings.visibleTagsCount}
             showArchived={settings.showArchivedRecommendations}
             onAddNew={(initialCat, initialPhotos) => {
               setEditingRec(null);
@@ -555,12 +797,34 @@ export default function App() {
               setRecInitialPhotos(undefined);
               setIsRecSheetOpen(true);
             }}
-            onToggleStatus={handleToggleRecStatus}
+            onChangeCategory={(item, nextCatId) =>
+              void handleChangeRecCategory(item, nextCatId)
+            }
+            onUpdateTags={(item, nextTags, newGlobalTag) =>
+              void handleUpdateRecTags(item, nextTags, newGlobalTag)
+            }
+            onToggleArchive={(item) => void handleToggleRecArchive(item)}
             onPromoteToMoment={handlePromoteToMoment}
             onRequestDelete={(item) => setPendingDeleteRec(item)}
             onOpenPhoto={(item, index = 0) =>
               setLightbox({ kind: 'recommendation', id: item.id, index })
             }
+          />
+        ) : effectiveView === 'wishes' ? (
+          <AppWishesView
+            wishes={wishes}
+            onSaveWish={handleSaveWish}
+            onDeleteWish={handleDeleteWish}
+          />
+        ) : (
+          <OtherTabView
+            settings={settings}
+            trashCount={trash.length}
+            onOpenTool={handleOpenOtherTool}
+            onOpenNavigationSettings={() => {
+              setSettingsSection('sections');
+              setIsSettingsOpen(true);
+            }}
           />
         )}
       </main>
@@ -568,7 +832,7 @@ export default function App() {
       {/* Desktop Footer */}
       <footer className="hidden sm:block border-t border-[#B8AEE3]/25 py-6">
         <div className="max-w-6xl mx-auto px-6 flex items-center justify-between text-xs text-[#5D6182]">
-          <span>Moments — локальный дневник и копилка рекомендаций</span>
+          <span>Мой архив</span>
           <button
             type="button"
             onClick={() => {
@@ -582,44 +846,32 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Bottom Tab Bar (Thumb Zone) */}
+      {/* Mobile Bottom Tab Bar */}
       <nav
         className="sm:hidden fixed bottom-0 left-0 right-0 z-30 bg-[#FEFDF9]/95 backdrop-blur-md border-t border-[#B8AEE3]/35 pb-safe"
         aria-label="Основная навигация"
       >
-        <div className="grid grid-cols-3 h-15 items-center">
-          <button
-            type="button"
-            onClick={() => setActiveTab('moments')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'moments' ? 'text-[#838BCC]' : 'text-[#5D6182]'
-            }`}
-          >
-            <Camera className="w-5 h-5" />
-            <span className="text-[11px] font-medium">Моменты</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={openPrimaryCreate}
-            className="min-h-[44px] flex flex-col items-center justify-center"
-            aria-label="Добавить"
-          >
-            <span className="w-10 h-10 rounded-2xl bg-[#838BCC] text-white flex items-center justify-center shadow-sm active:scale-95 transition-transform">
-              <Plus className="w-5 h-5" />
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('recommendations')}
-            className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 transition-colors ${
-              activeTab === 'recommendations' ? 'text-[#838BCC]' : 'text-[#5D6182]'
-            }`}
-          >
-            <Bookmark className="w-5 h-5" />
-            <span className="text-[11px] font-medium">Советы</span>
-          </button>
+        <div className={`grid ${mobileGridCols} h-15 items-center`}>
+          {mainNavTabs.slice(0, 5).map((tabId) => {
+            const meta = NAV_TAB_META[tabId];
+            const Icon = meta.icon;
+            const isActive = activeTab === tabId;
+            return (
+              <button
+                key={tabId}
+                type="button"
+                onClick={() => handleSelectNavTab(tabId)}
+                className={`min-h-[44px] flex flex-col items-center justify-center gap-0.5 px-1 transition-colors ${
+                  isActive ? 'text-[#838BCC]' : 'text-[#5D6182]'
+                }`}
+              >
+                <Icon className="w-5 h-5 shrink-0" />
+                <span className="text-[11px] font-medium truncate max-w-full">
+                  {meta.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </nav>
 
@@ -661,11 +913,13 @@ export default function App() {
         isOpen={isMomentSheetOpen}
         editingMoment={editingMoment}
         draftFromRecommendation={momentDraftFromRec}
+        initialPhotos={momentInitialPhotos}
         onSave={handleSaveMoment}
         onRequestDelete={(m) => setPendingDeleteMoment(m)}
         onClose={() => {
           setIsMomentSheetOpen(false);
           setMomentDraftFromRec(null);
+          setMomentInitialPhotos(undefined);
         }}
       />
 
@@ -673,6 +927,7 @@ export default function App() {
         isOpen={isRecSheetOpen}
         editingItem={editingRec}
         categories={settings.categories}
+        availableTags={settings.bookmarkTags}
         initialCategoryId={recInitialCategoryId}
         initialPhotos={recInitialPhotos}
         onSave={handleSaveRec}
@@ -690,6 +945,7 @@ export default function App() {
         settings={settings}
         moments={moments}
         recommendations={recommendations}
+        wishes={wishes}
         trash={trash}
         onSaveSettings={handleSaveSettings}
         onImportBackup={handleImportBackup}
@@ -723,7 +979,7 @@ export default function App() {
 
       <ConfirmDialog
         open={Boolean(pendingDeleteRec)}
-        title="Удалить рекомендацию?"
+        title="Удалить закладку?"
         description="Запись переместится в корзину — при желании её можно будет восстановить."
         confirmLabel="В корзину"
         onConfirm={() => {

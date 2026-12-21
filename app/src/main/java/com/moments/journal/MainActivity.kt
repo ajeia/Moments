@@ -169,9 +169,9 @@ class MainActivity : AppCompatActivity() {
                 val fallbackHtml = """
                     <!doctype html>
                     <html lang="ru">
-                      <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moments</title></head>
+                      <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Мой архив</title></head>
                       <body style="font-family:sans-serif;padding:24px;background:#FEFDF9;color:#232642;line-height:1.5;">
-                        <h2>Moments</h2>
+                        <h2>Мой архив</h2>
                         <p>Веб-файлы приложения не найдены в <code>app/src/main/assets/</code>.</p>
                         <p style="font-size:13px;color:#5D6182;">Содержимое assets: ${rootAssets}</p>
                         <p style="font-size:13px;color:#5D6182;">Ошибка: ${e.message ?: e.javaClass.simpleName}</p>

@@ -1,14 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Archive,
-  ArchiveRestore,
   Camera,
   Clock,
   Crop,
   ImagePlus,
   MapPin,
   Star,
-  Trash2,
   X,
 } from 'lucide-react';
 import { MomentItem } from '../types';
@@ -25,6 +22,7 @@ interface MomentSheetProps {
     comment: string;
     photos: string[];
   } | null;
+  initialPhotos?: string[];
   onSave: (data: {
     id?: string;
     title?: string;
@@ -44,6 +42,7 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
   isOpen,
   editingMoment,
   draftFromRecommendation,
+  initialPhotos,
   onSave,
   onRequestDelete,
   onClose,
@@ -57,12 +56,13 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
   const [archived, setArchived] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [useCropper, setUseCropper] = useState(false);
+  const [useCropper, setUseCropper] = useState(true);
   const [cropFiles, setCropFiles] = useState<File[] | null>(null);
+  const [editingPhotoIdx, setEditingPhotoIdx] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  useBackLayer(isOpen && !cropFiles, onClose);
+  useBackLayer(isOpen, onClose);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -89,11 +89,11 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
       setComment('');
       setLocation('');
       setDateTimeValue(toDateTimeLocalValue(Date.now()));
-      setPhotos([]);
+      setPhotos(initialPhotos ? [...initialPhotos] : []);
       setFavorite(false);
       setArchived(false);
     }
-  }, [isOpen, editingMoment, draftFromRecommendation]);
+  }, [isOpen, editingMoment, draftFromRecommendation, initialPhotos]);
 
   const ingestFiles = async (fileList: File[]) => {
     const images = fileList.filter((f) => f.type.startsWith('image/'));
@@ -108,7 +108,7 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
     setIsProcessing(true);
     try {
       const compressed = await Promise.all(
-        images.map((file) => compressImageFile(file, 1440, 0.84))
+        images.map((file) => compressImageFile(file, 1280, 0.82))
       );
       setPhotos((prev) => [...prev, ...compressed]);
     } catch {
@@ -121,7 +121,7 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
   useEffect(() => {
     if (!isOpen) return;
     const handlePaste = (e: ClipboardEvent) => {
-      if (cropFiles) return;
+      if (cropFiles || editingPhotoIdx !== null) return;
       const items = e.clipboardData?.items;
       if (!items) return;
       const imageFiles: File[] = [];
@@ -298,28 +298,39 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
                       referrerPolicy="no-referrer"
                       className="w-full h-full object-cover"
                     />
-                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between p-1 bg-gradient-to-t from-black/65 to-transparent">
+                    <div className="absolute inset-x-0 bottom-0 flex items-center justify-between gap-1 p-1 bg-gradient-to-t from-black/65 to-transparent">
                       {idx === 0 ? (
-                        <span className="text-[10px] font-medium text-white px-1">
+                        <span className="text-[10px] font-medium text-white px-1 truncate">
                           Главное
                         </span>
                       ) : (
                         <button
                           type="button"
                           onClick={() => handleMakeMain(idx)}
-                          className="text-[10px] font-medium text-white/95 hover:text-white px-1.5 py-0.5 rounded bg-black/35"
+                          className="text-[10px] font-medium text-white/95 hover:text-white px-1.5 py-0.5 rounded bg-black/35 truncate"
                         >
                           Главным
                         </button>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => handleRemovePhoto(idx)}
-                        className="w-6 h-6 flex items-center justify-center rounded-md bg-black/45 hover:bg-red-600 text-white transition-colors"
-                        aria-label="Удалить фото"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
+                      <div className="flex items-center gap-0.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => setEditingPhotoIdx(idx)}
+                          className="w-6 h-6 flex items-center justify-center rounded-md bg-black/45 hover:bg-[#838BCC] text-white transition-colors"
+                          aria-label="Редактировать фото"
+                          title="Обрезать / повернуть"
+                        >
+                          <Crop className="w-3 h-3" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemovePhoto(idx)}
+                          className="w-6 h-6 flex items-center justify-center rounded-md bg-black/45 hover:bg-red-600 text-white transition-colors"
+                          aria-label="Удалить фото"
+                        >
+                          <X className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -343,43 +354,71 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
                 <div className="w-10 h-10 rounded-full bg-[#838BCC]/12 flex items-center justify-center text-[#838BCC]">
                   <Camera className="w-5 h-5" />
                 </div>
-                <div className="space-y-0.5">
-                  <p className="text-sm font-semibold text-[#232642]">
-                    {isProcessing ? 'Обрабатываем фото…' : 'Добавить фотографии'}
-                  </p>
-                  <p className="text-xs text-[#5D6182]">
-                    Выберите файлы, перетащите сюда или вставьте из буфера (Ctrl+V)
-                  </p>
-                </div>
+                <p className="text-sm font-semibold text-[#232642]">
+                  {isProcessing ? 'Обрабатываем фото…' : 'Добавить фотографии'}
+                </p>
               </button>
             )}
           </div>
 
-          {/* Date and time */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="moment-datetime"
-                className="text-xs font-medium text-[#5D6182] inline-flex items-center gap-1.5"
-              >
-                <Clock className="w-3.5 h-3.5 text-[#838BCC]" />
-                <span>Дата и время</span>
-              </label>
-              <button
-                type="button"
-                onClick={() => setDateTimeValue(toDateTimeLocalValue(Date.now()))}
-                className="text-xs font-medium text-[#838BCC] hover:text-[#6E76BF] transition-colors"
-              >
-                Сейчас
-              </button>
+          {/* Compact single row: Date & time (left) + Location (right) */}
+          <div className="grid grid-cols-2 gap-2.5 items-end">
+            <div className="space-y-1 min-w-0">
+              <div className="flex items-center justify-between gap-1">
+                <label
+                  htmlFor="moment-datetime"
+                  className="text-xs font-medium text-[#5D6182] inline-flex items-center gap-1 truncate"
+                >
+                  <Clock className="w-3.5 h-3.5 text-[#838BCC] shrink-0" />
+                  <span className="truncate">Дата и время</span>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setDateTimeValue(toDateTimeLocalValue(Date.now()))}
+                  className="text-[11px] font-medium text-[#838BCC] hover:text-[#6E76BF] transition-colors shrink-0"
+                >
+                  Сейчас
+                </button>
+              </div>
+              <input
+                id="moment-datetime"
+                type="datetime-local"
+                value={dateTimeValue}
+                onChange={(e) => setDateTimeValue(e.target.value)}
+                className="w-full min-h-[42px] px-2.5 py-1.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-xs sm:text-sm text-[#232642] tabular-nums focus:outline-none focus:border-[#838BCC]"
+                required
+              />
             </div>
+
+            <div className="space-y-1 min-w-0">
+              <label
+                htmlFor="moment-location"
+                className="text-xs font-medium text-[#5D6182] inline-flex items-center gap-1 truncate"
+              >
+                <MapPin className="w-3.5 h-3.5 text-[#838BCC] shrink-0" />
+                <span className="truncate">Место</span>
+              </label>
+              <input
+                id="moment-location"
+                type="text"
+                value={location}
+                onChange={(e) => setLocation(e.target.value)}
+                className="w-full min-h-[42px] px-3 py-1.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
+              />
+            </div>
+          </div>
+
+          {/* Title above Comment */}
+          <div className="space-y-1.5">
+            <label htmlFor="moment-title" className="text-xs font-medium text-[#5D6182]">
+              Заголовок
+            </label>
             <input
-              id="moment-datetime"
-              type="datetime-local"
-              value={dateTimeValue}
-              onChange={(e) => setDateTimeValue(e.target.value)}
-              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] tabular-nums focus:outline-none focus:border-[#838BCC]"
-              required
+              id="moment-title"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
             />
           </div>
 
@@ -396,80 +435,9 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
                 setComment(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              placeholder="Что произошло, как себя чувствовали, что хочется запомнить..."
-              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC] resize-none leading-relaxed"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC] resize-none leading-relaxed"
             />
           </div>
-
-          {/* Optional Title & Location */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1.5">
-              <label htmlFor="moment-title" className="text-xs font-medium text-[#5D6182]">
-                Заголовок (необязательно)
-              </label>
-              <input
-                id="moment-title"
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Например, Поездка на море"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC]"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="moment-location"
-                className="text-xs font-medium text-[#5D6182] inline-flex items-center gap-1"
-              >
-                <MapPin className="w-3.5 h-3.5 text-[#838BCC]" />
-                <span>Место (необязательно)</span>
-              </label>
-              <input
-                id="moment-location"
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                placeholder="Город, кафе или дома"
-                className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] placeholder:text-[#5D6182]/60 focus:outline-none focus:border-[#838BCC]"
-              />
-            </div>
-          </div>
-
-          {editingMoment && (
-            <div className="flex items-center justify-between pt-2 border-t border-[#B8AEE3]/25">
-              <button
-                type="button"
-                onClick={() => setArchived((v) => !v)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-medium text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/15 transition-colors"
-              >
-                {archived ? (
-                  <>
-                    <ArchiveRestore className="w-4 h-4 text-[#838BCC]" />
-                    <span>Вернуть из архива</span>
-                  </>
-                ) : (
-                  <>
-                    <Archive className="w-4 h-4" />
-                    <span>В архив</span>
-                  </>
-                )}
-              </button>
-              {onRequestDelete && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onClose();
-                    onRequestDelete(editingMoment);
-                  }}
-                  className="min-h-[40px] inline-flex items-center gap-1.5 px-3 rounded-xl text-xs font-medium text-red-600 hover:bg-red-50 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                  <span>Удалить</span>
-                </button>
-              )}
-            </div>
-          )}
 
           {errorMsg && (
             <p className="text-xs font-medium text-red-600 bg-red-50 px-3 py-2 rounded-xl">
@@ -505,6 +473,23 @@ export const MomentSheet: React.FC<MomentSheetProps> = ({
           setPhotos((prev) => [...prev, ...urls]);
         }}
         onCancel={() => setCropFiles(null)}
+      />
+
+      <ImageCropModal
+        dataUrls={
+          editingPhotoIdx !== null && photos[editingPhotoIdx]
+            ? [photos[editingPhotoIdx]]
+            : null
+        }
+        onComplete={(urls) => {
+          const edited = urls[0];
+          const targetIdx = editingPhotoIdx;
+          setEditingPhotoIdx(null);
+          if (edited !== undefined && targetIdx !== null) {
+            setPhotos((prev) => prev.map((p, i) => (i === targetIdx ? edited : p)));
+          }
+        }}
+        onCancel={() => setEditingPhotoIdx(null)}
       />
     </div>
   );
