@@ -1,11 +1,13 @@
 import {
   AppSettings,
   BackupPayload,
+  BookmarkCardSize,
   MomentItem,
   NavSectionId,
   OtherToolId,
   RecommendationCategory,
   RecommendationItem,
+  RecommendationsViewMode,
   TrashEntry,
   WishItem,
 } from '../types';
@@ -154,6 +156,17 @@ export function normalizeStartTab(
   return mainNavTabs[0] || 'other';
 }
 
+export function normalizeRecommendationsViewMode(
+  input: unknown
+): RecommendationsViewMode {
+  return input === 'list' ? 'list' : 'grid';
+}
+
+export function normalizeBookmarkCardSize(input: unknown): BookmarkCardSize {
+  if (input === 'sm' || input === 'lg') return input;
+  return 'md';
+}
+
 export const DEFAULT_SETTINGS: AppSettings = {
   categories: DEFAULT_CATEGORIES,
   bookmarkTags: [],
@@ -163,6 +176,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   otherToolsOrder: [...DEFAULT_OTHER_TOOLS_ORDER],
   hiddenOtherTools: [],
   momentsViewMode: 'feed',
+  recommendationsViewMode: 'grid',
+  recommendationsCardSize: 'md',
   showArchivedMoments: false,
   showArchivedRecommendations: false,
 };
@@ -350,6 +365,12 @@ export async function loadAllData(): Promise<{
       otherToolsOrder,
       hiddenOtherTools,
       momentsViewMode: storedSettings?.momentsViewMode === 'grid' ? 'grid' : 'feed',
+      recommendationsViewMode: normalizeRecommendationsViewMode(
+        storedSettings?.recommendationsViewMode
+      ),
+      recommendationsCardSize: normalizeBookmarkCardSize(
+        storedSettings?.recommendationsCardSize
+      ),
       showArchivedMoments: Boolean(storedSettings?.showArchivedMoments),
       showArchivedRecommendations: Boolean(storedSettings?.showArchivedRecommendations),
     };
@@ -463,6 +484,12 @@ export async function replaceAllData(payload: BackupPayload): Promise<{
     otherToolsOrder: normalizeOtherToolsOrder(payload.settings?.otherToolsOrder),
     hiddenOtherTools: normalizeHiddenOtherTools(payload.settings?.hiddenOtherTools),
     momentsViewMode: payload.settings?.momentsViewMode === 'grid' ? 'grid' : 'feed',
+    recommendationsViewMode: normalizeRecommendationsViewMode(
+      payload.settings?.recommendationsViewMode
+    ),
+    recommendationsCardSize: normalizeBookmarkCardSize(
+      payload.settings?.recommendationsCardSize
+    ),
     showArchivedMoments: Boolean(payload.settings?.showArchivedMoments),
     showArchivedRecommendations: Boolean(payload.settings?.showArchivedRecommendations),
   };

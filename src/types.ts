@@ -13,6 +13,10 @@ export type MainTab = NavSectionId;
 
 export type MomentsViewMode = 'feed' | 'grid';
 
+export type RecommendationsViewMode = 'grid' | 'list';
+
+export type BookmarkCardSize = 'sm' | 'md' | 'lg';
+
 export type RecommendationStatus = 'planned' | 'done';
 
 export interface RecommendationCategory {
@@ -93,6 +97,8 @@ export interface AppSettings {
   otherToolsOrder: OtherToolId[];
   hiddenOtherTools: OtherToolId[];
   momentsViewMode: MomentsViewMode;
+  recommendationsViewMode: RecommendationsViewMode;
+  recommendationsCardSize: BookmarkCardSize;
   showArchivedMoments: boolean;
   showArchivedRecommendations: boolean;
 }

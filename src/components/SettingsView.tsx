@@ -416,7 +416,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full sm:max-w-xl max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#FEFDF9] border border-[#B8AEE3]/50 shadow-2xl overflow-hidden"
+        className="w-full sm:max-w-[600px] max-h-[90dvh] flex flex-col rounded-t-3xl sm:rounded-2xl bg-[#FEFDF9] border border-[#B8AEE3]/50 shadow-2xl overflow-hidden"
       >
         <div className="sm:hidden pt-2.5 pb-1 flex justify-center">
           <div className="w-10 h-1.5 rounded-full bg-[#B8AEE3]/70" />
@@ -449,18 +449,15 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         </div>
 
         {/* Section Tabs */}
-        <div className="px-4 sm:px-5 pt-3 pb-2 border-b border-[#B8AEE3]/20 overflow-x-auto no-scrollbar">
-          <div className="flex items-center gap-1 p-1 rounded-xl bg-[#F2F1F8] min-w-max sm:min-w-0">
+        <div className="px-3.5 sm:px-5 pt-2.5 pb-2 border-b border-[#B8AEE3]/20">
+          <div className="flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#F2F1F8]">
             {(
               [
-                { id: 'sections', label: 'Разделы' },
-                { id: 'categories', label: 'Категории' },
-                { id: 'tags', label: 'Теги' },
-                {
-                  id: 'trash',
-                  label: trash.length > 0 ? `Корзина (${trash.length})` : 'Корзина',
-                },
-                { id: 'data', label: 'Бэкап' },
+                { id: 'sections', label: 'Разделы', count: 0 },
+                { id: 'categories', label: 'Категории', count: 0 },
+                { id: 'tags', label: 'Теги', count: 0 },
+                { id: 'trash', label: 'Корзина', count: trash.length },
+                { id: 'data', label: 'Бэкап', count: 0 },
               ] as const
             ).map((tab) => (
               <button
@@ -470,13 +467,18 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
                   setSection(tab.id);
                   setStatusMessage(null);
                 }}
-                className={`sm:flex-1 min-h-[36px] px-3 sm:px-1.5 py-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap tabular-nums ${
+                className={`flex-auto min-h-[34px] px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-medium transition-colors whitespace-nowrap tabular-nums inline-flex items-center justify-center gap-1 ${
                   section === tab.id
                     ? 'bg-white text-[#232642] shadow-xs'
                     : 'text-[#5D6182] hover:text-[#232642]'
                 }`}
               >
-                {tab.label}
+                <span>{tab.label}</span>
+                {tab.count > 0 && (
+                  <span className="min-w-[16px] h-[16px] px-1 rounded-full bg-[#838BCC]/18 text-[#232642] text-[10px] font-semibold leading-none inline-flex items-center justify-center tabular-nums">
+                    {tab.count > 99 ? '99+' : tab.count}
+                  </span>
+                )}
               </button>
             ))}
           </div>

@@ -60,6 +60,7 @@ export const OTHER_TOOL_META: Record<
 interface OtherTabViewProps {
   settings: AppSettings;
   trashCount: number;
+  activeWishesCount: number;
   onOpenTool: (tool: OtherToolId) => void;
   onOpenNavigationSettings: () => void;
 }
@@ -67,6 +68,7 @@ interface OtherTabViewProps {
 export const OtherTabView: React.FC<OtherTabViewProps> = ({
   settings,
   trashCount,
+  activeWishesCount,
   onOpenTool,
   onOpenNavigationSettings,
 }) => {
@@ -103,6 +105,12 @@ export const OtherTabView: React.FC<OtherTabViewProps> = ({
           const Icon = meta.icon;
           const badge =
             toolId === 'trash' && trashCount > 0 ? String(trashCount) : undefined;
+          const iconBadge =
+            toolId === 'wishes' && activeWishesCount > 0
+              ? activeWishesCount > 99
+                ? '99+'
+                : String(activeWishesCount)
+              : undefined;
 
           return (
             <button
@@ -112,8 +120,13 @@ export const OtherTabView: React.FC<OtherTabViewProps> = ({
               className="group relative flex flex-col items-start gap-3 p-4 rounded-2xl bg-white border border-[#B8AEE3]/45 hover:border-[#838BCC] hover:bg-[#F7F6FC] text-left transition-colors active:scale-[0.98]"
             >
               <div className="w-full flex items-start justify-between gap-2">
-                <div className="w-10 h-10 rounded-xl bg-[#838BCC]/12 group-hover:bg-[#838BCC]/20 flex items-center justify-center text-[#838BCC] transition-colors">
+                <div className="relative w-10 h-10 rounded-xl bg-[#838BCC]/12 group-hover:bg-[#838BCC]/20 flex items-center justify-center text-[#838BCC] transition-colors">
                   <Icon className="w-5 h-5" />
+                  {iconBadge && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-[#838BCC] text-[#FEFDF9] text-[10px] font-bold leading-none flex items-center justify-center tabular-nums ring-2 ring-white">
+                      {iconBadge}
+                    </span>
+                  )}
                 </div>
                 {badge && (
                   <span className="px-2 py-0.5 rounded-lg bg-[#838BCC]/15 text-[#232642] text-xs font-semibold tabular-nums">

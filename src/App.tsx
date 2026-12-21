@@ -42,12 +42,14 @@ import {
 import {
   AppSettings,
   BackupPayload,
+  BookmarkCardSize,
   MomentItem,
   MomentsViewMode,
   NavSectionId,
   OtherToolId,
   RecommendationItem,
   RecommendationStatus,
+  RecommendationsViewMode,
   TrashEntry,
   WishItem,
 } from './types';
@@ -171,6 +173,11 @@ export default function App() {
     [settings.mainNavTabs]
   );
 
+  const activeWishesCount = useMemo(
+    () => wishes.filter((w) => !w.done).length,
+    [wishes]
+  );
+
   const showToast = (message: string, onUndo?: () => Promise<void> | void) => {
     if (toastTimerRef.current) {
       window.clearTimeout(toastTimerRef.current);
@@ -193,6 +200,16 @@ export default function App() {
 
   const handleChangeMomentsViewMode = async (mode: MomentsViewMode) => {
     const next: AppSettings = { ...settings, momentsViewMode: mode };
+    await handleSaveSettings(next);
+  };
+
+  const handleChangeRecViewMode = async (mode: RecommendationsViewMode) => {
+    const next: AppSettings = { ...settings, recommendationsViewMode: mode };
+    await handleSaveSettings(next);
+  };
+
+  const handleChangeRecCardSize = async (size: BookmarkCardSize) => {
+    const next: AppSettings = { ...settings, recommendationsCardSize: size };
     await handleSaveSettings(next);
   };
 
@@ -704,18 +721,29 @@ export default function App() {
             {mainNavTabs.map((tabId) => {
               const meta = NAV_TAB_META[tabId];
               const isActive = activeTab === tabId;
+              const wishBadge =
+                tabId === 'wishes' && activeWishesCount > 0
+                  ? activeWishesCount > 99
+                    ? '99+'
+                    : String(activeWishesCount)
+                  : undefined;
               return (
                 <button
                   key={tabId}
                   type="button"
                   onClick={() => handleSelectNavTab(tabId)}
-                  className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 ${
+                  className={`py-1 whitespace-nowrap shrink-0 transition-colors border-b-2 inline-flex items-center gap-1.5 ${
                     isActive
                       ? 'text-[#232642] border-[#838BCC]'
                       : 'text-[#5D6182] border-transparent hover:text-[#232642]'
                   }`}
                 >
-                  {meta.label}
+                  <span>{meta.label}</span>
+                  {wishBadge && (
+                    <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#838BCC] text-[#FEFDF9] text-[10px] font-bold leading-none inline-flex items-center justify-center tabular-nums">
+                      {wishBadge}
+                    </span>
+                  )}
                 </button>
               );
             })}
@@ -784,7 +812,11 @@ export default function App() {
             categories={settings.categories}
             bookmarkTags={settings.bookmarkTags}
             visibleTagsCount={settings.visibleTagsCount}
+            viewMode={settings.recommendationsViewMode}
+            cardSize={settings.recommendationsCardSize}
             showArchived={settings.showArchivedRecommendations}
+            onChangeViewMode={handleChangeRecViewMode}
+            onChangeCardSize={handleChangeRecCardSize}
             onAddNew={(initialCat, initialPhotos) => {
               setEditingRec(null);
               setRecInitialCategoryId(initialCat);
@@ -820,6 +852,7 @@ export default function App() {
           <OtherTabView
             settings={settings}
             trashCount={trash.length}
+            activeWishesCount={activeWishesCount}
             onOpenTool={handleOpenOtherTool}
             onOpenNavigationSettings={() => {
               setSettingsSection('sections');
@@ -856,6 +889,12 @@ export default function App() {
             const meta = NAV_TAB_META[tabId];
             const Icon = meta.icon;
             const isActive = activeTab === tabId;
+            const wishBadge =
+              tabId === 'wishes' && activeWishesCount > 0
+                ? activeWishesCount > 99
+                  ? '99+'
+                  : String(activeWishesCount)
+                : undefined;
             return (
               <button
                 key={tabId}
@@ -865,7 +904,14 @@ export default function App() {
                   isActive ? 'text-[#838BCC]' : 'text-[#5D6182]'
                 }`}
               >
-                <Icon className="w-5 h-5 shrink-0" />
+                <span className="relative inline-flex items-center justify-center">
+                  <Icon className="w-5 h-5 shrink-0" />
+                  {wishBadge && (
+                    <span className="absolute -top-1.5 -right-2.5 min-w-[16px] h-[16px] px-1 rounded-full bg-[#838BCC] text-[#FEFDF9] text-[10px] font-bold leading-none flex items-center justify-center tabular-nums ring-2 ring-[#FEFDF9]">
+                      {wishBadge}
+                    </span>
+                  )}
+                </span>
                 <span className="text-[11px] font-medium truncate max-w-full">
                   {meta.label}
                 </span>
