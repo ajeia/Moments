@@ -66,6 +66,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat_movies');
   const [tags, setTags] = useState<string[]>([]);
   const [newTagText, setNewTagText] = useState('');
+  const [isNewTagOpen, setIsNewTagOpen] = useState(false);
   const [source, setSource] = useState('');
   const [link, setLink] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -86,6 +87,7 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
     setErrorMsg(null);
     setIsDragging(false);
     setNewTagText('');
+    setIsNewTagOpen(false);
     if (editingItem) {
       setTitle(editingItem.title || '');
       setComment(editingItem.comment || '');
@@ -386,6 +388,27 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                 onChange={(e) => setSource(e.target.value)}
                 className="w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-white border border-[#B8AEE3]/55 text-sm text-[#232642] focus:outline-none focus:border-[#838BCC]"
               />
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {(['рандом из инсты', 'блогер', 'ТГ-канал', 'Твиттер'] as const).map(
+                  (preset) => {
+                    const active = source.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setSource(active ? '' : preset)}
+                        className={`min-h-[28px] px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#838BCC] text-[#FEFDF9]'
+                            : 'bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#232642] hover:bg-[#FADCFE]/65'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  }
+                )}
+              </div>
             </div>
 
             <div className="space-y-1.5">
@@ -416,13 +439,15 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                   <button
                     key={tag}
                     type="button"
-                    onClick={() =>
+                    onClick={() => {
                       setTags((prev) =>
                         prev.includes(tag)
                           ? prev.filter((t) => t !== tag)
                           : [...prev, tag]
-                      )
-                    }
+                      );
+                      setIsNewTagOpen(false);
+                      setNewTagText('');
+                    }}
                     className={`min-h-[32px] px-2.5 py-1 rounded-xl text-xs font-medium transition-colors ${
                       selected
                         ? 'bg-[#838BCC] text-[#FEFDF9]'
@@ -433,39 +458,68 @@ export const RecommendationSheet: React.FC<RecommendationSheetProps> = ({
                   </button>
                 );
               })}
-              <div className="inline-flex items-center gap-1">
-                <input
-                  type="text"
-                  value={newTagText}
-                  onChange={(e) => setNewTagText(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
+              {isNewTagOpen ? (
+                <div className="inline-flex items-center gap-1">
+                  <input
+                    type="text"
+                    autoFocus
+                    value={newTagText}
+                    onChange={(e) => setNewTagText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const val = newTagText.trim();
+                        if (val && !tags.includes(val)) {
+                          setTags((prev) => [...prev, val]);
+                        }
+                        setNewTagText('');
+                        setIsNewTagOpen(false);
+                      } else if (e.key === 'Escape') {
+                        setNewTagText('');
+                        setIsNewTagOpen(false);
+                      }
+                    }}
+                    aria-label="Добавить тег"
+                    className="w-28 min-h-[32px] px-2.5 py-1 rounded-xl bg-white border border-[#B8AEE3]/50 text-xs text-[#232642] focus:outline-none focus:border-[#838BCC]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
                       const val = newTagText.trim();
                       if (val && !tags.includes(val)) {
                         setTags((prev) => [...prev, val]);
                       }
                       setNewTagText('');
-                    }
-                  }}
-                  aria-label="Добавить тег"
-                  className="w-24 min-h-[32px] px-2.5 py-1 rounded-xl bg-white border border-[#B8AEE3]/50 text-xs text-[#232642] focus:outline-none focus:border-[#838BCC]"
-                />
+                      setIsNewTagOpen(false);
+                    }}
+                    className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-xl bg-[#838BCC] hover:bg-[#6E76BF] text-white"
+                    aria-label="Сохранить тег"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewTagText('');
+                      setIsNewTagOpen(false);
+                    }}
+                    className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-xl text-[#5D6182] hover:bg-[#B8AEE3]/15"
+                    aria-label="Закрыть ввод тега"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              ) : (
                 <button
                   type="button"
-                  onClick={() => {
-                    const val = newTagText.trim();
-                    if (val && !tags.includes(val)) {
-                      setTags((prev) => [...prev, val]);
-                    }
-                    setNewTagText('');
-                  }}
-                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-xl bg-[#838BCC]/15 hover:bg-[#838BCC]/25 text-[#232642]"
+                  onClick={() => setIsNewTagOpen(true)}
+                  className="min-h-[32px] min-w-[32px] flex items-center justify-center rounded-xl bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#5D6182] hover:text-[#232642] hover:bg-[#FADCFE]/65 transition-colors"
                   aria-label="Добавить тег"
+                  title="Добавить тег"
                 >
                   <Plus className="w-3.5 h-3.5" />
                 </button>
-              </div>
+              )}
             </div>
           </div>
 

@@ -156,6 +156,10 @@ export function normalizeStartTab(
   return mainNavTabs[0] || 'other';
 }
 
+export function normalizeMomentsViewMode(input: unknown): 'grid' | 'list' {
+  return input === 'list' ? 'list' : 'grid';
+}
+
 export function normalizeRecommendationsViewMode(
   input: unknown
 ): RecommendationsViewMode {
@@ -175,7 +179,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   mainNavTabs: [...DEFAULT_MAIN_NAV_TABS],
   otherToolsOrder: [...DEFAULT_OTHER_TOOLS_ORDER],
   hiddenOtherTools: [],
-  momentsViewMode: 'feed',
+  momentsViewMode: 'grid',
+  momentsCardSize: 'md',
   recommendationsViewMode: 'grid',
   recommendationsCardSize: 'md',
   showArchivedMoments: false,
@@ -364,7 +369,8 @@ export async function loadAllData(): Promise<{
       mainNavTabs,
       otherToolsOrder,
       hiddenOtherTools,
-      momentsViewMode: storedSettings?.momentsViewMode === 'grid' ? 'grid' : 'feed',
+      momentsViewMode: normalizeMomentsViewMode(storedSettings?.momentsViewMode),
+      momentsCardSize: normalizeBookmarkCardSize(storedSettings?.momentsCardSize),
       recommendationsViewMode: normalizeRecommendationsViewMode(
         storedSettings?.recommendationsViewMode
       ),
@@ -483,7 +489,8 @@ export async function replaceAllData(payload: BackupPayload): Promise<{
     mainNavTabs: nextMainNavTabs,
     otherToolsOrder: normalizeOtherToolsOrder(payload.settings?.otherToolsOrder),
     hiddenOtherTools: normalizeHiddenOtherTools(payload.settings?.hiddenOtherTools),
-    momentsViewMode: payload.settings?.momentsViewMode === 'grid' ? 'grid' : 'feed',
+    momentsViewMode: normalizeMomentsViewMode(payload.settings?.momentsViewMode),
+    momentsCardSize: normalizeBookmarkCardSize(payload.settings?.momentsCardSize),
     recommendationsViewMode: normalizeRecommendationsViewMode(
       payload.settings?.recommendationsViewMode
     ),

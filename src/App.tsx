@@ -203,6 +203,11 @@ export default function App() {
     await handleSaveSettings(next);
   };
 
+  const handleChangeMomentsCardSize = async (size: BookmarkCardSize) => {
+    const next: AppSettings = { ...settings, momentsCardSize: size };
+    await handleSaveSettings(next);
+  };
+
   const handleChangeRecViewMode = async (mode: RecommendationsViewMode) => {
     const next: AppSettings = { ...settings, recommendationsViewMode: mode };
     await handleSaveSettings(next);
@@ -785,8 +790,10 @@ export default function App() {
           <MomentsView
             moments={moments}
             viewMode={settings.momentsViewMode}
+            cardSize={settings.momentsCardSize}
             showArchived={settings.showArchivedMoments}
             onChangeViewMode={handleChangeMomentsViewMode}
+            onChangeCardSize={handleChangeMomentsCardSize}
             onAddWithPhotos={(photos) => {
               setEditingMoment(null);
               setMomentDraftFromRec(null);

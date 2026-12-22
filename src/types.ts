@@ -11,7 +11,7 @@ export type NavSectionId = OtherToolId | 'other';
 
 export type MainTab = NavSectionId;
 
-export type MomentsViewMode = 'feed' | 'grid';
+export type MomentsViewMode = 'feed' | 'grid' | 'list';
 
 export type RecommendationsViewMode = 'grid' | 'list';
 
@@ -97,6 +97,7 @@ export interface AppSettings {
   otherToolsOrder: OtherToolId[];
   hiddenOtherTools: OtherToolId[];
   momentsViewMode: MomentsViewMode;
+  momentsCardSize: BookmarkCardSize;
   recommendationsViewMode: RecommendationsViewMode;
   recommendationsCardSize: BookmarkCardSize;
   showArchivedMoments: boolean;

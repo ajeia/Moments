@@ -159,19 +159,27 @@ const SwipeableRecCard: React.FC<SwipeableRecCardProps> = ({
 
   const handleAddQuickTag = () => {
     const trimmed = quickTagText.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setIsTagPickerOpen(false);
+      return;
+    }
     const exists = itemTags.some((t) => t.toLowerCase() === trimmed.toLowerCase());
     if (!exists) {
       onUpdateTags(item, [...itemTags, trimmed], trimmed);
     }
     setQuickTagText('');
+    setIsTagPickerOpen(false);
   };
 
-  const handleToggleTag = (tag: string) => {
+  const handleToggleTag = (tag: string, closePicker = false) => {
     const next = itemTags.includes(tag)
       ? itemTags.filter((t) => t !== tag)
       : [...itemTags, tag];
     onUpdateTags(item, next);
+    if (closePicker) {
+      setQuickTagText('');
+      setIsTagPickerOpen(false);
+    }
   };
 
   const availablePool = Array.from(new Set([...allTags, ...itemTags]));
@@ -424,7 +432,7 @@ const SwipeableRecCard: React.FC<SwipeableRecCardProps> = ({
                           <button
                             key={tag}
                             type="button"
-                            onClick={() => handleToggleTag(tag)}
+                            onClick={() => handleToggleTag(tag, true)}
                             className={`px-2 py-0.5 rounded-lg text-[11px] font-medium transition-colors ${
                               active
                                 ? 'bg-[#838BCC] text-[#FEFDF9]'

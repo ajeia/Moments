@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   Archive,
   ArchiveRestore,
-  ArrowDownUp,
+  Grid2x2,
+  Grid3x3,
   Image as ImageIcon,
   LayoutGrid,
   List,
@@ -10,24 +11,22 @@ import {
   Plus,
   Search,
   SlidersHorizontal,
+  Square,
   Star,
   Trash2,
   X,
 } from 'lucide-react';
-import { MomentItem, MomentsViewMode } from '../types';
-import {
-  formatDateTimeRu,
-  formatMonthGroupRu,
-  formatShortDateTimeRu,
-  getMonthGroupKey,
-} from '../utils/date';
+import { BookmarkCardSize, MomentItem, MomentsViewMode } from '../types';
+import { formatShortDateTimeRu } from '../utils/date';
 import { ImageCropModal } from './ImageCropModal';
 
 interface MomentsViewProps {
   moments: MomentItem[];
   viewMode: MomentsViewMode;
+  cardSize: BookmarkCardSize;
   showArchived: boolean;
   onChangeViewMode: (mode: MomentsViewMode) => void;
+  onChangeCardSize: (size: BookmarkCardSize) => void;
   onAddWithPhotos: (photos: string[]) => void;
   onEdit: (moment: MomentItem) => void;
   onToggleFavorite: (moment: MomentItem) => void;
@@ -39,7 +38,7 @@ interface MomentsViewProps {
 type MomentFilter = 'all' | 'favorite' | 'photos';
 type SortOrder = 'newest' | 'oldest';
 
-const SWIPE_THRESHOLD = 82;
+const SWIPE_THRESHOLD = 72;
 const MAX_SWIPE = 124;
 
 interface ResilientImageProps {
@@ -54,10 +53,9 @@ const ResilientImage: React.FC<ResilientImageProps> = ({ src, alt, className }) 
   if (failed) {
     return (
       <div
-        className={`flex flex-col items-center justify-center gap-1.5 bg-[#F2F1F8] text-[#5D6182] ${className || ''}`}
+        className={`flex items-center justify-center bg-[#F2F1F8] text-[#838BCC]/70 ${className || ''}`}
       >
-        <ImageIcon className="w-6 h-6 text-[#838BCC]/70" />
-        <span className="text-xs">Нет предпросмотра</span>
+        <ImageIcon className="w-5 h-5" />
       </div>
     );
   }
@@ -75,6 +73,8 @@ const ResilientImage: React.FC<ResilientImageProps> = ({ src, alt, className }) 
 
 interface SwipeableMomentCardProps {
   moment: MomentItem;
+  viewMode: 'grid' | 'list';
+  cardSize: BookmarkCardSize;
   onEdit: (moment: MomentItem) => void;
   onToggleFavorite: (moment: MomentItem) => void;
   onToggleArchive: (moment: MomentItem) => void;
@@ -84,6 +84,8 @@ interface SwipeableMomentCardProps {
 
 const SwipeableMomentCard: React.FC<SwipeableMomentCardProps> = ({
   moment,
+  viewMode,
+  cardSize,
   onEdit,
   onToggleFavorite,
   onToggleArchive,
@@ -154,11 +156,62 @@ const SwipeableMomentCard: React.FC<SwipeableMomentCardProps> = ({
     }
   };
 
+  const isList = viewMode === 'list';
+  const isCompactGrid = !isList && cardSize === 'sm';
+
+  const gridImageClass =
+    cardSize === 'sm'
+      ? 'h-24 sm:h-28'
+      : cardSize === 'lg'
+        ? 'h-56 sm:h-64'
+        : 'h-40 sm:h-44';
+
+  const listImageClass =
+    cardSize === 'sm'
+      ? 'w-16 h-16 sm:w-20 sm:h-20'
+      : cardSize === 'lg'
+        ? 'w-32 h-32 sm:w-40 sm:h-36'
+        : 'w-24 h-24 sm:w-28 sm:h-28';
+
+  const bodyPaddingClass =
+    cardSize === 'sm'
+      ? isList
+        ? 'p-2.5 pb-2 space-y-1'
+        : 'p-2.5 pb-2 space-y-1.5'
+      : cardSize === 'lg'
+        ? 'p-4 pb-3 space-y-2.5'
+        : 'p-3.5 pb-2.5 space-y-2';
+
+  const titleClass =
+    cardSize === 'sm'
+      ? isList
+        ? 'text-xs sm:text-sm line-clamp-1'
+        : 'text-xs sm:text-[13px] line-clamp-2'
+      : cardSize === 'lg'
+        ? 'text-base sm:text-[17px] line-clamp-2'
+        : 'text-sm sm:text-[15px] line-clamp-2';
+
+  const commentClass =
+    cardSize === 'sm'
+      ? isList
+        ? 'text-xs line-clamp-1'
+        : 'text-[11px] sm:text-xs line-clamp-2'
+      : cardSize === 'lg'
+        ? 'text-sm line-clamp-5'
+        : 'text-xs sm:text-[13px] line-clamp-3';
+
+  const footerPaddingClass =
+    cardSize === 'sm'
+      ? 'px-2.5 pb-2 pt-1.5'
+      : cardSize === 'lg'
+        ? 'px-4 pb-3 pt-2'
+        : 'px-3.5 pb-2.5 pt-1.5';
+
   return (
-    <div className="relative overflow-hidden rounded-2xl">
+    <div className="relative overflow-hidden rounded-2xl h-full">
       {dragOffset !== 0 && (
         <div
-          className={`absolute inset-0 flex items-center px-6 text-white text-sm font-semibold ${
+          className={`absolute inset-0 flex items-center px-5 text-white text-sm font-semibold ${
             dragOffset > 0
               ? 'justify-start bg-[#838BCC]'
               : 'justify-end bg-red-600'
@@ -196,120 +249,174 @@ const SwipeableMomentCard: React.FC<SwipeableMomentCardProps> = ({
           transform: dragOffset ? `translateX(${dragOffset}px)` : undefined,
           transition: isDragging ? 'none' : 'transform 200ms cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        className={`relative select-none touch-pan-y bg-white border border-[#B8AEE3]/40 rounded-2xl overflow-hidden ${
-          moment.archived ? 'opacity-75' : ''
+        className={`relative select-none touch-pan-y h-full flex flex-col justify-between bg-white border border-[#B8AEE3]/40 rounded-2xl overflow-hidden transition-colors hover:border-[#838BCC]/70 ${
+          moment.archived ? 'opacity-70' : ''
         }`}
       >
-        {moment.photos.length > 0 && (
-          <div className="relative bg-[#F4F3FA]">
-            {moment.photos.length === 1 ? (
+        <div className={isList ? 'flex items-stretch' : ''}>
+          {/* Photo preview — shows all photos */}
+          {moment.photos.length > 0 &&
+            (isList || moment.photos.length === 1 ? (
               <button
                 type="button"
                 onClick={() => {
                   if (didSwipeRef.current) return;
                   onOpenPhoto(moment, 0);
                 }}
-                className="block w-full aspect-[16/10] sm:aspect-[4/3] overflow-hidden cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#838BCC]"
+                className={`relative bg-[#F4F3FA] overflow-hidden cursor-zoom-in shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#838BCC] ${
+                  isList
+                    ? `${listImageClass} self-start ${
+                        cardSize === 'sm'
+                          ? 'm-2.5 mr-0 rounded-xl'
+                          : cardSize === 'lg'
+                            ? 'm-4 mr-0 rounded-xl'
+                            : 'm-3 mr-0 rounded-xl'
+                      } border border-[#B8AEE3]/25`
+                    : `w-full ${gridImageClass} border-b border-[#B8AEE3]/25`
+                }`}
+                aria-label="Открыть фото"
               >
                 <ResilientImage
                   src={moment.photos[0]}
                   alt={moment.title || 'Фото момента'}
-                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.015]"
+                  className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.02]"
                 />
               </button>
             ) : (
               <div
-                className={`grid gap-1 ${
-                  moment.photos.length === 2 ? 'grid-cols-2' : 'grid-cols-3'
+                className={`bg-[#F4F3FA] border-b border-[#B8AEE3]/25 grid gap-1 ${
+                  moment.photos.length === 2 || moment.photos.length === 4
+                    ? 'grid-cols-2'
+                    : 'grid-cols-3'
                 }`}
               >
-                {moment.photos.slice(0, 3).map((src, idx) => {
-                  const remaining = moment.photos.length - 3;
-                  return (
-                    <button
-                      key={idx}
-                      type="button"
-                      onClick={() => {
-                        if (didSwipeRef.current) return;
-                        onOpenPhoto(moment, idx);
-                      }}
-                      className={`relative overflow-hidden cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#838BCC] ${
-                        moment.photos.length === 2
-                          ? 'aspect-[4/3]'
-                          : idx === 0
-                            ? 'col-span-2 row-span-2 aspect-[4/3]'
-                            : 'aspect-[4/3]'
-                      }`}
-                    >
-                      <ResilientImage
-                        src={src}
-                        alt={moment.title || `Фото момента ${idx + 1}`}
-                        className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.02]"
-                      />
-                      {idx === 2 && remaining > 0 && (
-                        <div className="absolute inset-0 bg-[#141626]/55 flex items-center justify-center text-white text-lg font-semibold tabular-nums">
-                          +{remaining}
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
+                {moment.photos.map((src, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      if (didSwipeRef.current) return;
+                      onOpenPhoto(moment, idx);
+                    }}
+                    className={`relative overflow-hidden cursor-zoom-in focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#838BCC] ${
+                      moment.photos.length === 3 && idx === 0
+                        ? 'col-span-2 row-span-2 aspect-[4/3]'
+                        : 'aspect-[4/3]'
+                    }`}
+                    aria-label={`Открыть фото ${idx + 1}`}
+                  >
+                    <ResilientImage
+                      src={src}
+                      alt={moment.title || `Фото момента ${idx + 1}`}
+                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.02]"
+                    />
+                  </button>
+                ))}
+              </div>
+            ))}
+
+          {/* Body content */}
+          <div className={`flex-1 min-w-0 ${bodyPaddingClass}`}>
+            {/* Compact single row: Date & time left, Location right */}
+            <div className="flex items-center justify-between gap-2 text-[11px] text-[#5D6182] tabular-nums">
+              <span className="shrink-0 whitespace-nowrap">
+                {formatShortDateTimeRu(moment.happenedAt)}
+                {moment.archived ? ' · Архив' : ''}
+              </span>
+              {moment.location && !isCompactGrid && (
+                <span className="min-w-0 truncate text-right">{moment.location}</span>
+              )}
+            </div>
+
+            {/* Title above comment */}
+            {moment.title && (
+              <h3
+                onClick={() => {
+                  if (didSwipeRef.current) return;
+                  onEdit(moment);
+                }}
+                className={`font-display font-semibold text-[#232642] leading-snug cursor-pointer hover:text-[#838BCC] transition-colors ${titleClass}`}
+              >
+                {moment.title}
+              </h3>
+            )}
+
+            {moment.comment && (
+              <p
+                className={`text-[#232642]/85 leading-relaxed whitespace-pre-wrap break-words ${commentClass}`}
+              >
+                {moment.comment}
+              </p>
+            )}
+
+            {/* All remaining photos in list mode */}
+            {isList && moment.photos.length > 1 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {moment.photos.slice(1).map((src, idx) => (
+                  <button
+                    key={idx + 1}
+                    type="button"
+                    onClick={() => {
+                      if (didSwipeRef.current) return;
+                      onOpenPhoto(moment, idx + 1);
+                    }}
+                    className={`relative overflow-hidden rounded-lg border border-[#B8AEE3]/30 bg-[#F4F3FA] cursor-zoom-in shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#838BCC] ${
+                      cardSize === 'sm'
+                        ? 'w-10 h-10'
+                        : cardSize === 'lg'
+                          ? 'w-16 h-16'
+                          : 'w-12 h-12'
+                    }`}
+                    aria-label={`Открыть фото ${idx + 2}`}
+                  >
+                    <ResilientImage
+                      src={src}
+                      alt={moment.title || `Фото момента ${idx + 2}`}
+                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-[1.04]"
+                    />
+                  </button>
+                ))}
               </div>
             )}
           </div>
-        )}
+        </div>
 
-        <div className="p-4 sm:p-5 space-y-2">
-          {/* Compact single row: Date & time left, Location right */}
-          <div className="flex items-center justify-between gap-3 text-xs text-[#5D6182] tabular-nums">
-            <span className="shrink-0 whitespace-nowrap">
-              {formatDateTimeRu(moment.happenedAt)}
-              {moment.archived ? ' · Архив' : ''}
-            </span>
-            {moment.location && (
-              <span className="min-w-0 truncate text-right">{moment.location}</span>
-            )}
-          </div>
-
-          {/* Title above comment */}
-          {moment.title && (
-            <h3
-              onClick={() => {
-                if (didSwipeRef.current) return;
-                onEdit(moment);
-              }}
-              className="font-display text-base sm:text-lg font-semibold text-[#232642] leading-snug cursor-pointer hover:text-[#838BCC] transition-colors"
-            >
-              {moment.title}
-            </h3>
-          )}
-
-          {moment.comment && (
-            <p className="text-sm sm:text-[15px] text-[#232642]/90 leading-relaxed whitespace-pre-wrap break-words max-w-[70ch]">
-              {moment.comment}
-            </p>
-          )}
-
-          <div className="flex items-center justify-end gap-0.5 pt-1 -mb-1.5 -mr-1.5">
+        {/* Footer actions */}
+        <div
+          className={`${footerPaddingClass} border-t border-[#B8AEE3]/25 flex items-center justify-between gap-2`}
+        >
+          <span className="text-[11px] text-[#5D6182] truncate">
+            {isCompactGrid && moment.location ? moment.location : ''}
+          </span>
+          <div className="flex items-center gap-0.5 -mr-1 shrink-0">
             <button
               type="button"
               onClick={() => onToggleFavorite(moment)}
-              className={`min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl transition-colors ${
+              className={`${
+                isCompactGrid ? 'min-h-[28px] min-w-[28px]' : 'min-h-[32px] min-w-[32px]'
+              } flex items-center justify-center rounded-xl transition-colors ${
                 moment.favorite
                   ? 'text-amber-500 hover:bg-amber-50'
-                  : 'text-[#5D6182]/60 hover:text-amber-500 hover:bg-[#B8AEE3]/15'
+                  : 'text-[#5D6182]/70 hover:text-amber-500 hover:bg-[#B8AEE3]/15'
               }`}
               aria-label={moment.favorite ? 'Убрать из избранного' : 'В избранное'}
             >
-              <Star className={`w-4 h-4 ${moment.favorite ? 'fill-amber-400' : ''}`} />
+              <Star
+                className={`${isCompactGrid ? 'w-3.5 h-3.5' : 'w-4 h-4'} ${
+                  moment.favorite ? 'fill-amber-400' : ''
+                }`}
+              />
             </button>
             <button
               type="button"
               onClick={() => onEdit(moment)}
-              className="min-h-[34px] min-w-[34px] flex items-center justify-center rounded-xl text-[#5D6182]/65 hover:text-[#232642] hover:bg-[#B8AEE3]/15 transition-colors"
+              className={`${
+                isCompactGrid ? 'min-h-[28px] min-w-[28px]' : 'min-h-[32px] min-w-[32px]'
+              } flex items-center justify-center rounded-xl text-[#5D6182]/75 hover:text-[#232642] hover:bg-[#B8AEE3]/15 transition-colors`}
+              title="Редактировать"
               aria-label="Редактировать"
             >
-              <Pencil className="w-4 h-4" />
+              <Pencil className={isCompactGrid ? 'w-3.5 h-3.5' : 'w-4 h-4'} />
             </button>
           </div>
         </div>
@@ -321,8 +428,10 @@ const SwipeableMomentCard: React.FC<SwipeableMomentCardProps> = ({
 export const MomentsView: React.FC<MomentsViewProps> = ({
   moments,
   viewMode,
+  cardSize,
   showArchived,
   onChangeViewMode,
+  onChangeCardSize,
   onAddWithPhotos,
   onEdit,
   onToggleFavorite,
@@ -333,24 +442,12 @@ export const MomentsView: React.FC<MomentsViewProps> = ({
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<MomentFilter>('all');
   const [sortOrder, setSortOrder] = useState<SortOrder>('newest');
-  const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [isFilterPanelOpen, setIsFilterPanelOpen] = useState(false);
   const [cropFiles, setCropFiles] = useState<File[] | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const toolbarRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isFilterOpen && !isSortOpen) return;
-    const handleOutside = (e: MouseEvent) => {
-      if (toolbarRef.current && !toolbarRef.current.contains(e.target as Node)) {
-        setIsFilterOpen(false);
-        setIsSortOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
-  }, [isFilterOpen, isSortOpen]);
+  const effectiveMode: 'grid' | 'list' = viewMode === 'list' ? 'list' : 'grid';
 
   const handleGalleryPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const picked = Array.from(e.target.files || []).filter((f) =>
@@ -379,26 +476,11 @@ export const MomentsView: React.FC<MomentsViewProps> = ({
       );
   }, [moments, showArchived, filter, search, sortOrder]);
 
-  const groupedByMonth = useMemo(() => {
-    const groups: { key: string; label: string; items: MomentItem[] }[] = [];
-    const map = new Map<string, { key: string; label: string; items: MomentItem[] }>();
-    for (const m of visibleMoments) {
-      const key = getMonthGroupKey(m.happenedAt);
-      let group = map.get(key);
-      if (!group) {
-        group = { key, label: formatMonthGroupRu(m.happenedAt), items: [] };
-        map.set(key, group);
-        groups.push(group);
-      }
-      group.items.push(m);
-    }
-    return groups;
-  }, [visibleMoments]);
-
-  const hasActiveFilter = filter !== 'all';
+  const activeFilterCount =
+    (filter !== 'all' ? 1 : 0) + (sortOrder !== 'newest' ? 1 : 0);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <input
         ref={fileInputRef}
         type="file"
@@ -408,8 +490,8 @@ export const MomentsView: React.FC<MomentsViewProps> = ({
         onChange={(e) => void handleGalleryPick(e)}
       />
 
-      {/* Single-row Toolbar: Search + Filter + Sort + Small Add (+) */}
-      <div ref={toolbarRef} className="relative flex items-center gap-2">
+      {/* Single-row Toolbar (matches Bookmarks): Search + Filter + View + Size + Small Add (+) */}
+      <div className="flex items-center gap-2">
         <div className="relative flex-1 min-w-0">
           <Search className="w-4 h-4 text-[#838BCC] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
@@ -432,146 +514,59 @@ export const MomentsView: React.FC<MomentsViewProps> = ({
           )}
         </div>
 
-        {/* Filter Icon Button */}
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setIsSortOpen(false);
-              setIsFilterOpen((v) => !v);
-            }}
-            className={`relative min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border transition-colors ${
-              isFilterOpen || hasActiveFilter
-                ? 'bg-[#838BCC]/12 border-[#838BCC] text-[#232642]'
-                : 'bg-white border-[#B8AEE3]/50 text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/10'
-            }`}
-            aria-label="Фильтр"
-            title="Фильтр"
-          >
-            <SlidersHorizontal className="w-4 h-4" />
-            {hasActiveFilter && (
-              <span className="absolute top-2 right-2 w-2 h-2 rounded-full bg-[#838BCC]" />
-            )}
-          </button>
-
-          {isFilterOpen && (
-            <div className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#B8AEE3]/50 shadow-xl p-3 space-y-3 z-30">
-              <div className="space-y-1">
-                <div className="px-2 text-[11px] font-semibold text-[#5D6182]">
-                  Показывать
-                </div>
-                {(
-                  [
-                    { id: 'all', label: 'Все' },
-                    { id: 'favorite', label: 'Избранное' },
-                    { id: 'photos', label: 'С фото' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => {
-                      setFilter(opt.id);
-                      setIsFilterOpen(false);
-                    }}
-                    className={`w-full min-h-[38px] px-2.5 rounded-xl text-left text-sm transition-colors ${
-                      filter === opt.id
-                        ? 'bg-[#838BCC]/15 text-[#232642] font-medium'
-                        : 'text-[#5D6182] hover:bg-[#F2F1F8] hover:text-[#232642]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="pt-2 border-t border-[#B8AEE3]/25 space-y-1.5">
-                <div className="px-2 text-[11px] font-semibold text-[#5D6182]">
-                  Вид
-                </div>
-                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F2F1F8]">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeViewMode('feed');
-                      setIsFilterOpen(false);
-                    }}
-                    className={`min-h-[34px] rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
-                      viewMode === 'feed'
-                        ? 'bg-white text-[#232642] shadow-xs'
-                        : 'text-[#5D6182]'
-                    }`}
-                  >
-                    <List className="w-3.5 h-3.5" />
-                    <span>Лента</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onChangeViewMode('grid');
-                      setIsFilterOpen(false);
-                    }}
-                    className={`min-h-[34px] rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
-                      viewMode === 'grid'
-                        ? 'bg-white text-[#232642] shadow-xs'
-                        : 'text-[#5D6182]'
-                    }`}
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                    <span>Сетка</span>
-                  </button>
-                </div>
-              </div>
-            </div>
+        <button
+          type="button"
+          onClick={() => setIsFilterPanelOpen((v) => !v)}
+          className={`relative min-h-[42px] px-3 shrink-0 inline-flex items-center gap-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+            isFilterPanelOpen || activeFilterCount > 0
+              ? 'bg-[#838BCC]/14 border-[#838BCC] text-[#232642]'
+              : 'bg-white border-[#B8AEE3]/50 text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/10'
+          }`}
+          aria-label="Фильтр"
+          title="Фильтр"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#838BCC]" />
+          <span className="hidden sm:inline">Фильтр</span>
+          {activeFilterCount > 0 && (
+            <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#838BCC] text-white text-[10px] font-bold flex items-center justify-center tabular-nums">
+              {activeFilterCount}
+            </span>
           )}
-        </div>
+        </button>
 
-        {/* Sort Icon Button */}
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => {
-              setIsFilterOpen(false);
-              setIsSortOpen((v) => !v);
-            }}
-            className={`min-h-[42px] min-w-[42px] flex items-center justify-center rounded-xl border transition-colors ${
-              isSortOpen || sortOrder === 'oldest'
-                ? 'bg-[#838BCC]/12 border-[#838BCC] text-[#232642]'
-                : 'bg-white border-[#B8AEE3]/50 text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/10'
-            }`}
-            aria-label="Сортировка"
-            title={sortOrder === 'newest' ? 'Сначала новые' : 'Сначала старые'}
-          >
-            <ArrowDownUp className="w-4 h-4" />
-          </button>
-
-          {isSortOpen && (
-            <div className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-[#B8AEE3]/50 shadow-xl p-2 space-y-1 z-30">
-              {(
-                [
-                  { id: 'newest', label: 'Сначала новые' },
-                  { id: 'oldest', label: 'Сначала старые' },
-                ] as const
-              ).map((opt) => (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => {
-                    setSortOrder(opt.id);
-                    setIsSortOpen(false);
-                  }}
-                  className={`w-full min-h-[38px] px-2.5 rounded-xl text-left text-sm transition-colors ${
-                    sortOrder === opt.id
-                      ? 'bg-[#838BCC]/15 text-[#232642] font-medium'
-                      : 'text-[#5D6182] hover:bg-[#F2F1F8] hover:text-[#232642]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+        <button
+          type="button"
+          onClick={() => onChangeViewMode(effectiveMode === 'grid' ? 'list' : 'grid')}
+          className="min-h-[42px] min-w-[40px] shrink-0 flex items-center justify-center rounded-xl bg-white border border-[#B8AEE3]/50 text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/10 transition-colors"
+          aria-label={effectiveMode === 'grid' ? 'Показать списком' : 'Показать плитками'}
+          title={effectiveMode === 'grid' ? 'Показать списком' : 'Показать плитками'}
+        >
+          {effectiveMode === 'grid' ? (
+            <List className="w-4 h-4 text-[#838BCC]" />
+          ) : (
+            <LayoutGrid className="w-4 h-4 text-[#838BCC]" />
           )}
-        </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            onChangeCardSize(
+              cardSize === 'sm' ? 'md' : cardSize === 'md' ? 'lg' : 'sm'
+            )
+          }
+          className="min-h-[42px] min-w-[40px] shrink-0 flex items-center justify-center rounded-xl bg-white border border-[#B8AEE3]/50 text-[#5D6182] hover:text-[#232642] hover:bg-[#B8AEE3]/10 transition-colors"
+          aria-label={`Размер карточек: ${cardSize === 'sm' ? 'мелкий' : cardSize === 'lg' ? 'крупный' : 'средний'}`}
+          title={`Размер карточек: ${cardSize === 'sm' ? 'мелкий' : cardSize === 'lg' ? 'крупный' : 'средний'} (нажмите для смены)`}
+        >
+          {cardSize === 'sm' ? (
+            <Grid3x3 className="w-4 h-4 text-[#838BCC]" />
+          ) : cardSize === 'lg' ? (
+            <Square className="w-4 h-4 text-[#838BCC]" />
+          ) : (
+            <Grid2x2 className="w-4 h-4 text-[#838BCC]" />
+          )}
+        </button>
 
         {/* Small Add (+) Button — opens gallery immediately */}
         <button
@@ -585,107 +580,171 @@ export const MomentsView: React.FC<MomentsViewProps> = ({
         </button>
       </div>
 
-      {/* Empty State */}
+      {/* Collapsible Filter Panel (matches Bookmarks): View, Size, Show Filter & Sort */}
+      {isFilterPanelOpen && (
+        <div className="p-3.5 rounded-2xl bg-white border border-[#B8AEE3]/45 shadow-sm space-y-3.5">
+          {/* Display mode & Card size */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3 border-b border-[#B8AEE3]/25">
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-[#5D6182]">Вид</span>
+              <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-[#F2F1F8]">
+                <button
+                  type="button"
+                  onClick={() => onChangeViewMode('grid')}
+                  className={`min-h-[34px] rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
+                    effectiveMode === 'grid'
+                      ? 'bg-white text-[#232642] shadow-xs'
+                      : 'text-[#5D6182] hover:text-[#232642]'
+                  }`}
+                >
+                  <LayoutGrid className="w-3.5 h-3.5" />
+                  <span>Плитки</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeViewMode('list')}
+                  className={`min-h-[34px] rounded-lg inline-flex items-center justify-center gap-1.5 text-xs font-medium transition-colors ${
+                    effectiveMode === 'list'
+                      ? 'bg-white text-[#232642] shadow-xs'
+                      : 'text-[#5D6182] hover:text-[#232642]'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>Список</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <span className="text-xs font-semibold text-[#5D6182]">Размер карточек</span>
+              <div className="grid grid-cols-3 gap-1 p-1 rounded-xl bg-[#F2F1F8]">
+                {(
+                  [
+                    { id: 'sm', label: 'Мелкий' },
+                    { id: 'md', label: 'Средний' },
+                    { id: 'lg', label: 'Крупный' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => onChangeCardSize(opt.id)}
+                    className={`min-h-[34px] px-1.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                      cardSize === opt.id
+                        ? 'bg-white text-[#232642] shadow-xs'
+                        : 'text-[#5D6182] hover:text-[#232642]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Filter & Sort */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#5D6182]">Показывать</span>
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setFilter('all');
+                      setSortOrder('newest');
+                    }}
+                    className="text-xs font-medium text-[#838BCC] hover:text-[#6E76BF]"
+                  >
+                    Сбросить
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'all', label: 'Все' },
+                    { id: 'favorite', label: 'Избранное' },
+                    { id: 'photos', label: 'С фото' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFilter(opt.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
+                      filter === opt.id
+                        ? 'bg-[#838BCC] text-[#FEFDF9]'
+                        : 'bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#232642] hover:bg-[#FADCFE]/60'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-semibold text-[#5D6182] block">Сортировка</span>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    { id: 'newest', label: 'Сначала новые' },
+                    { id: 'oldest', label: 'Сначала старые' },
+                  ] as const
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setSortOrder(opt.id)}
+                    className={`min-h-[34px] px-3 py-1 rounded-xl text-xs font-medium transition-colors ${
+                      sortOrder === opt.id
+                        ? 'bg-[#838BCC] text-[#FEFDF9]'
+                        : 'bg-[#FADCFE]/35 border border-[#B8AEE3]/45 text-[#232642] hover:bg-[#FADCFE]/60'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Moments List / Grid */}
       {visibleMoments.length === 0 ? (
         <div className="py-16 text-center text-sm text-[#5D6182]">
           {search || filter !== 'all' ? 'Ничего не нашлось' : 'Пока нет записей'}
         </div>
-      ) : viewMode === 'feed' ? (
-        <div className="space-y-8">
-          {groupedByMonth.map((group) => (
-            <section key={group.key} className="space-y-4">
-              <div className="pb-2 border-b border-[#B8AEE3]/30">
-                <h2 className="font-display text-base font-semibold text-[#232642]">
-                  {group.label}
-                </h2>
-              </div>
-
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-                {group.items.map((moment) => (
-                  <SwipeableMomentCard
-                    key={moment.id}
-                    moment={moment}
-                    onEdit={onEdit}
-                    onToggleFavorite={onToggleFavorite}
-                    onToggleArchive={onToggleArchive}
-                    onRequestDelete={onRequestDelete}
-                    onOpenPhoto={onOpenPhoto}
-                  />
-                ))}
-              </div>
-            </section>
-          ))}
-        </div>
       ) : (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+        <div
+          className={
+            effectiveMode === 'list'
+              ? cardSize === 'sm'
+                ? 'flex flex-col gap-2.5'
+                : cardSize === 'lg'
+                  ? 'flex flex-col gap-4'
+                  : 'flex flex-col gap-3'
+              : cardSize === 'sm'
+                ? 'grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 items-stretch'
+                : cardSize === 'lg'
+                  ? 'grid grid-cols-1 md:grid-cols-2 gap-5 items-stretch'
+                  : 'grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch'
+          }
+        >
           {visibleMoments.map((moment) => (
-            <article
+            <SwipeableMomentCard
               key={moment.id}
-              onClick={() =>
-                moment.photos.length > 0 ? onOpenPhoto(moment, 0) : onEdit(moment)
-              }
-              className="group bg-white border border-[#B8AEE3]/40 rounded-2xl overflow-hidden cursor-pointer flex flex-col transition-colors hover:border-[#838BCC]"
-            >
-              <div className="relative aspect-[4/3] bg-[#F4F3FA] overflow-hidden">
-                {moment.photos.length > 0 ? (
-                  <ResilientImage
-                    src={moment.photos[0]}
-                    alt={moment.title || 'Фото момента'}
-                    className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-                  />
-                ) : (
-                  <div className="w-full h-full p-4 flex items-center justify-center text-center">
-                    <p className="text-xs text-[#5D6182] line-clamp-4 leading-relaxed">
-                      {moment.comment || moment.title}
-                    </p>
-                  </div>
-                )}
-                {moment.photos.length > 1 && (
-                  <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/60 text-white text-[11px] font-medium tabular-nums">
-                    {moment.photos.length}
-                  </span>
-                )}
-              </div>
-              <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
-                <div className="space-y-0.5">
-                  <div className="text-[11px] text-[#5D6182] tabular-nums truncate">
-                    {formatShortDateTimeRu(moment.happenedAt)}
-                  </div>
-                  {(moment.title || moment.comment) && (
-                    <p className="text-xs font-medium text-[#232642] line-clamp-2 leading-snug">
-                      {moment.title || moment.comment}
-                    </p>
-                  )}
-                </div>
-                <div className="flex items-center justify-between pt-1">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onEdit(moment);
-                    }}
-                    className="text-[11px] font-medium text-[#838BCC] hover:text-[#6E76BF]"
-                  >
-                    Открыть
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleFavorite(moment);
-                    }}
-                    className="p-1 text-[#5D6182]/70 hover:text-amber-500"
-                    aria-label="Избранное"
-                  >
-                    <Star
-                      className={`w-3.5 h-3.5 ${
-                        moment.favorite ? 'text-amber-400 fill-amber-400' : ''
-                      }`}
-                    />
-                  </button>
-                </div>
-              </div>
-            </article>
+              moment={moment}
+              viewMode={effectiveMode}
+              cardSize={cardSize}
+              onEdit={onEdit}
+              onToggleFavorite={onToggleFavorite}
+              onToggleArchive={onToggleArchive}
+              onRequestDelete={onRequestDelete}
+              onOpenPhoto={onOpenPhoto}
+            />
           ))}
         </div>
       )}
